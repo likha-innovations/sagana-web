@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { barangayApi } from '@/api/barangay.api'
 import {
   operatorApi,
   fetchOperatorAccounts,
@@ -73,6 +74,19 @@ export function useDeleteOperator() {
     mutationFn: (id: string) => operatorApi.delete(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: operatorKeys.all })
+    },
+  })
+}
+
+export function useRotateBarangayCode() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => barangayApi.rotateCode(),
+    onSuccess: (data) => {
+      queryClient.setQueryData<OperatorStatsData>(operatorKeys.stats, (prev) =>
+        prev ? { ...prev, barangayCode: data.code } : prev
+      )
+      void queryClient.invalidateQueries({ queryKey: operatorKeys.stats })
     },
   })
 }

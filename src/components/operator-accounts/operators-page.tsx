@@ -12,6 +12,7 @@ import { AccountsTable } from './accounts-table'
 import { SuspendOperatorModal } from './suspend-operator-modal'
 import { UserInfoModal } from './user-info-modal'
 import { ArchiveSidePanel } from './archive-side-panel'
+import { useAuthContext } from '@/context/auth-context'
 import {
   useOperators,
   useOperatorStats,
@@ -19,6 +20,7 @@ import {
   useUpdateOperator,
   useUpdateOperatorStatus,
   useDeleteOperator,
+  useRotateBarangayCode,
 } from '@/hooks/use-operators'
 import { fetchOperatorAccounts } from '@/api/operator.api'
 import {
@@ -38,10 +40,12 @@ const OPERATOR_STATUS_OPTIONS: DropdownOption[] = [
 ]
 
 export function OperatorAccountsPage() {
+  const { user: currentUser } = useAuthContext()
   const [searchParams, setSearchParams] = useSearchParams()
   const updateOperatorMutation = useUpdateOperator()
   const updateStatusMutation = useUpdateOperatorStatus()
   const deleteOperatorMutation = useDeleteOperator()
+  const rotateBarangayCodeMutation = useRotateBarangayCode()
 
 
   const searchParam = searchParams.get('search') || ''
@@ -80,7 +84,7 @@ export function OperatorAccountsPage() {
     pageSize,
   })
 
-  const { data: statsData } = useOperatorStats()
+  const { data: statsData, isLoading: isStatsLoading } = useOperatorStats()
   const { data: archivedData, isLoading: isArchiveLoading } = useArchivedOperators()
 
   const accounts = operatorsData?.data ?? []
@@ -95,6 +99,10 @@ export function OperatorAccountsPage() {
     barangayCode: '',
     barangayName: '',
   }
+  const resolvedBarangayName =
+    stats.barangayName && stats.barangayName !== 'Unknown'
+      ? stats.barangayName
+      : currentUser?.barangay?.name || currentUser?.location || 'Assigned Barangay'
 
   const [selectedOperator, setSelectedOperator] = useState<OperatorAccount | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -221,7 +229,7 @@ export function OperatorAccountsPage() {
       const allAccounts = await fetchAllOperatorsForExport()
       exportOperatorsReport({
         accounts: allAccounts,
-        barangay: stats.barangayName,
+        barangay: resolvedBarangayName,
         status: statusParam,
         dateRange: dateRangeParam,
         search: searchParam,
@@ -249,6 +257,19 @@ export function OperatorAccountsPage() {
     }
   }
 
+  const handleRotateBarangayCode = async (): Promise<boolean> => {
+    try {
+      const res = await rotateBarangayCodeMutation.mutateAsync()
+      toast.success(`Barangay code renewed: ${res.code}`)
+      return true
+    } catch (err) {
+      logger.error('Failed to renew barangay code:', err)
+      const message = err instanceof Error ? err.message : 'Failed to renew barangay code'
+      toast.error(message)
+      return false
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4 w-full">
       <PageHeader title="Operator Accounts" />
@@ -258,8 +279,10 @@ export function OperatorAccountsPage() {
         active={stats.active}
         inactive={stats.inactive}
         barangayCode={stats.barangayCode}
-        barangayName={stats.barangayName}
-        isLoading={isLoading}
+        barangayName={resolvedBarangayName}
+        isLoading={isLoading || isStatsLoading}
+        onRotateCode={handleRotateBarangayCode}
+        isRotatingCode={rotateBarangayCodeMutation.isPending}
       />
 
       <section
