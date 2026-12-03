@@ -132,7 +132,9 @@ export function MachinesTable({
               <div className="flex flex-col gap-1.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Registered by</span>
-                  <span className="text-foreground truncate ml-4 text-right">{registeredBy}</span>
+                  <span className={`truncate ml-4 text-right ${registeredBy === '—' ? 'text-text-email' : 'text-foreground'}`}>
+                    {registeredBy}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Current batch</span>
@@ -155,7 +157,8 @@ export function MachinesTable({
             {machines.map((machine) => {
               const isOnline = isMachineOnline(machine)
               const registeredBy = getMachineRegisteredBy(machine)
-              const registeredInitials = getInitials(registeredBy, 'OP')
+              const hasRegisteredBy = registeredBy !== '—'
+              const registeredInitials = hasRegisteredBy ? getInitials(registeredBy, 'OP') : ''
               const currentBatch = getMachineCurrentBatch(machine)
               const dateRegistered = formatDate(machine.createdAt)
               return (
@@ -163,10 +166,14 @@ export function MachinesTable({
                   <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{machine.id}</span></td>
                   <td className="py-3 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{machine.name}</span></td>
                   <td className="py-3 pr-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-normal leading-none text-brand-700">{registeredInitials}</div>
-                      <span className="truncate text-xs font-normal leading-[140%] text-foreground">{registeredBy}</span>
-                    </div>
+                    {hasRegisteredBy ? (
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-normal leading-none text-brand-700">{registeredInitials}</div>
+                        <span className="truncate text-xs font-normal leading-[140%] text-foreground">{registeredBy}</span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-text-email">—</span>
+                    )}
                   </td>
                   <td className="py-3 pr-3">
                     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${isOnline ? 'bg-[#E4F4D6] text-[#3D7826]' : 'bg-[#FFEAEB] text-[#D92D20]'}`}>

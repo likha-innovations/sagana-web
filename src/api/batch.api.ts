@@ -13,14 +13,14 @@ import {
   compostBatchSchema,
   batchTemperatureReadingSchema,
   getBatchPhase,
-  getBatchStartedBy,
+  getBatchDirectStartedBy,
   formatBatchDate,
 } from '@/types/batch'
 
 const logger = createLogger('BatchApi')
 
 function hasEmbeddedOperatorName(batch: CompostBatch): boolean {
-  return getBatchStartedBy(batch) !== 'Operator'
+  return Boolean(getBatchDirectStartedBy(batch))
 }
 
 export function applyOperatorNamesToBatches(

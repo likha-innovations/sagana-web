@@ -4,7 +4,7 @@ import { operatorApi } from './operator.api'
 import { isDateInRange, isOnOrBeforeDate } from '@/lib/date-range'
 import { createLogger } from '@/lib/logger'
 import { paginateList } from '@/lib/utils'
-import { getBatchPhase, getBatchStartedBy, type CompostBatch } from '@/types/batch'
+import { getBatchPhase, getBatchDirectStartedBy, type CompostBatch } from '@/types/batch'
 import { getOperatorName, type OperatorAccount } from '@/types/operator'
 import {
   getMachineDirectRegisteredBy,
@@ -51,8 +51,8 @@ function findOperatorNameFromBatches(
 ): string | null {
   for (const batch of batches) {
     if (!doesBatchBelongToMachine(batch, machine)) continue
-    const embeddedName = getBatchStartedBy(batch)
-    if (embeddedName !== 'Operator') return embeddedName
+    const embeddedName = getBatchDirectStartedBy(batch)
+    if (embeddedName) return embeddedName
     if (batch.userId) {
       const mappedName = operatorById.get(batch.userId)
       if (mappedName) return mappedName

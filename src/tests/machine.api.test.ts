@@ -117,6 +117,44 @@ describe('machine.api', () => {
       expect(getMachineUserIds(result.data[0])).toContain('u-1')
     })
 
+    it('returns — for Registered by when multiple operators exist and no userId is available', async () => {
+      const batchlessMachine: Machine = {
+        ...mockMachine,
+        id: 'm-2',
+        batches: [],
+      }
+      jest
+        .mocked(api.get)
+        .mockResolvedValueOnce([batchlessMachine])
+        .mockResolvedValueOnce([
+          {
+            id: 'u-1',
+            fullName: 'Maria Santos',
+            email: 'maria@example.com',
+            role: 'operator',
+            status: 'active',
+            createdAt: '2026-10-01T00:00:00Z',
+            birthday: null,
+            barangayId: 'b-1',
+          },
+          {
+            id: 'u-2',
+            fullName: 'Juan Dela Cruz',
+            email: 'juan@example.com',
+            role: 'operator',
+            status: 'active',
+            createdAt: '2026-10-02T00:00:00Z',
+            birthday: null,
+            barangayId: 'b-1',
+          },
+        ])
+        .mockResolvedValueOnce([])
+
+      const result = await fetchMachines()
+      expect(result.data).toHaveLength(1)
+      expect(getMachineRegisteredBy(result.data[0])).toBe('—')
+    })
+
     it('falls back to /batches for active Current batch and operator lookup when machine.batches is empty', async () => {
       const batchlessMachine: Machine = {
         ...mockMachine,

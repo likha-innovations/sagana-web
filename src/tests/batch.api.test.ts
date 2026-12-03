@@ -2,6 +2,7 @@ import { fetchBatches, fetchBatchStats, fetchBatchTemperature, batchApi } from '
 import {
   type CompostBatch,
   getBatchPhase,
+  getBatchDirectStartedBy,
   getBatchStartedBy,
   getDaysComposting,
   formatBatchDate,
@@ -64,7 +65,8 @@ describe('batch.api', () => {
           user: { fullName: null, email: 'maria@example.com' },
         })
       ).toBe('maria')
-      expect(getBatchStartedBy(mockCompostBatch)).toBe('Operator')
+      expect(getBatchDirectStartedBy(mockCompostBatch)).toBeNull()
+      expect(getBatchStartedBy(mockCompostBatch)).toBe('—')
     })
   })
 

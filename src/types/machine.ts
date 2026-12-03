@@ -121,10 +121,7 @@ export function getMachineUserIds(machine: Machine): string[] {
 }
 
 export function getMachineRegisteredBy(machine: Machine): string {
-  return (
-    getMachineDirectRegisteredBy(machine) ||
-    (machine.barangay?.name ? `${machine.barangay.name} Operator` : 'Operator')
-  )
+  return getMachineDirectRegisteredBy(machine) || '—'
 }
 
 function formatMachinePhase(phase?: string): string {

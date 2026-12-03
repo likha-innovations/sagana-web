@@ -100,9 +100,9 @@ export function formatBatchDate(dateStr: string): string {
   return formatDate(dateStr, 'Unknown date', 'Unknown date')
 }
 
-export function getBatchStartedBy(
+export function getBatchDirectStartedBy(
   batch: Pick<CompostBatch, 'startedBy' | 'operatorName' | 'userName' | 'user' | 'operator'>
-): string {
+): string | null {
   const directName =
     batch.startedBy?.trim() ||
     batch.operatorName?.trim() ||
@@ -114,5 +114,11 @@ export function getBatchStartedBy(
   const email = batch.user?.email || batch.operator?.email
   if (email) return email.split('@')[0]
 
-  return 'Operator'
+  return null
+}
+
+export function getBatchStartedBy(
+  batch: Pick<CompostBatch, 'startedBy' | 'operatorName' | 'userName' | 'user' | 'operator'>
+): string {
+  return getBatchDirectStartedBy(batch) || '—'
 }
