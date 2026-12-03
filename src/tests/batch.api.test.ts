@@ -1,7 +1,8 @@
-import { fetchBatches, fetchBatchStats, batchApi } from '@/api/batch.api'
+import { fetchBatches, fetchBatchStats, fetchBatchTemperature, batchApi } from '@/api/batch.api'
 import {
   type CompostBatch,
   getBatchPhase,
+  getBatchStartedBy,
   getDaysComposting,
   formatBatchDate,
 } from '@/types/batch'
@@ -15,10 +16,9 @@ jest.mock('@/api/client', () => ({
 
 describe('batch.api', () => {
   const mockCompostBatch: CompostBatch = {
-    id: 'batch-1',
+    id: 'CB2610QC1001',
     machineId: 'm-1',
     userId: 'u-1',
-    batchCode: 'QC-1001',
     status: 'active',
     startDate: '2026-10-01T00:00:00.000Z',
     completionDate: null,
@@ -51,26 +51,66 @@ describe('batch.api', () => {
       expect(days).toBeGreaterThanOrEqual(0)
       expect(formatBatchDate(mockCompostBatch.startDate)).toBe('Oct 01, 2026')
     })
+    it('resolves Started by operator name cleanly', () => {
+      expect(
+        getBatchStartedBy({
+          ...mockCompostBatch,
+          user: { fullName: 'Juan Dela Cruz', email: 'juan@example.com' },
+        })
+      ).toBe('Juan Dela Cruz')
+      expect(
+        getBatchStartedBy({
+          ...mockCompostBatch,
+          user: { fullName: null, email: 'maria@example.com' },
+        })
+      ).toBe('maria')
+      expect(getBatchStartedBy(mockCompostBatch)).toBe('Operator')
+    })
   })
 
   describe('batchApi.list', () => {
-    it('fetches and parses compost batches via Zod', async () => {
-      jest.mocked(api.get).mockResolvedValueOnce([mockCompostBatch])
+    it('fetches and parses backend batches without batchCode via Zod', async () => {
+      jest.mocked(api.get).mockResolvedValueOnce([
+        { ...mockCompostBatch, user: { fullName: 'Juan Dela Cruz' } },
+      ])
 
       const result = await batchApi.list()
       expect(api.get).toHaveBeenCalledWith('/batches')
       expect(result).toHaveLength(1)
-      expect(result[0].batchCode).toBe('QC-1001')
+      expect(result[0].id).toBe('CB2610QC1001')
+      expect(getBatchStartedBy(result[0])).toBe('Juan Dela Cruz')
     })
   })
 
   describe('fetchBatches', () => {
-    it('applies client-side search filtering across batchCode and machineName', async () => {
+    it('enriches Started by name from operators when userId is present without nested user', async () => {
+      jest
+        .mocked(api.get)
+        .mockResolvedValueOnce([mockCompostBatch])
+        .mockResolvedValueOnce([
+          {
+            id: 'u-1',
+            fullName: 'Maria Santos',
+            email: 'maria@example.com',
+            role: 'operator',
+            status: 'active',
+            createdAt: '2026-10-01T00:00:00Z',
+            birthday: null,
+            barangayId: 'b-1',
+          },
+        ])
+
+      const result = await fetchBatches({ search: 'CB2610QC1001' })
+      expect(result.total).toBe(1)
+      expect(getBatchStartedBy(result.data[0])).toBe('Maria Santos')
+    })
+
+    it('applies client-side search filtering across batch id and machineName', async () => {
       jest.mocked(api.get).mockResolvedValueOnce([mockCompostBatch])
 
-      const result = await fetchBatches({ search: 'QC-1001' })
+      const result = await fetchBatches({ search: 'CB2610QC1001' })
       expect(result.total).toBe(1)
-      expect(result.data[0].batchCode).toBe('QC-1001')
+      expect(result.data[0].id).toBe('CB2610QC1001')
     })
 
     it('returns empty list when search filter does not match', async () => {
@@ -86,8 +126,7 @@ describe('batch.api', () => {
     it('aggregates finished, ongoing, and total weights correctly', async () => {
       const completedBatch: CompostBatch = {
         ...mockCompostBatch,
-        id: 'batch-2',
-        batchCode: 'QC-0900',
+        id: 'CB2609QC0900',
         status: 'completed',
         completionDate: '2026-09-20T00:00:00.000Z',
         finalWeight: 150,
@@ -99,6 +138,41 @@ describe('batch.api', () => {
       expect(stats.finishedBatches).toBe(1)
       expect(stats.ongoingBatches).toBe(1)
       expect(stats.allTimeTotalProduced).toBe('150 kg')
+    })
+  })
+
+  describe('fetchBatchTemperature', () => {
+    it('reads readings payload from /batches/:id/readings including nullable sensor metrics', async () => {
+      jest.mocked(api.get).mockResolvedValueOnce({
+        sensors: [],
+        readings: [
+          {
+            id: 'reading:1',
+            batchId: 'CB2610QC1001',
+            recordedAt: '2026-10-02T08:00:00.000Z',
+            temperature: 48.5,
+            moisture: 58,
+            oxygen: 16.2,
+            co2: 1200,
+          },
+          {
+            id: 'reading:2',
+            batchId: 'CB2610QC1001',
+            recordedAt: '2026-10-02T09:00:00.000Z',
+            temperature: null,
+            moisture: 57,
+            oxygen: null,
+            co2: null,
+          },
+        ],
+        hasMore: false,
+      })
+
+      const readings = await fetchBatchTemperature('CB2610QC1001')
+      expect(api.get).toHaveBeenCalledWith('/batches/CB2610QC1001/readings?limit=1000')
+      expect(readings).toHaveLength(2)
+      expect(readings[0].temperature).toBe(48.5)
+      expect(readings[0].recordedAt).toBe('2026-10-02T08:00:00.000Z')
     })
   })
 })

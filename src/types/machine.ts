@@ -1,9 +1,19 @@
 import type { PaginatedResult } from '@/lib/utils'
 import type { Barangay } from './barangay'
 
+export interface MachineUserRef {
+  id?: string
+  fullName?: string | null
+  email?: string | null
+}
+
 export interface Machine {
   id: string
   barangayId: string
+  userId?: string | null
+  registeredById?: string | null
+  createdById?: string | null
+  operatorId?: string | null
   macAddress: string
   name: string
   status: string
@@ -12,9 +22,17 @@ export interface Machine {
   createdAt: string
   removedAt: string | null
   barangay?: Pick<Barangay, 'id' | 'name'> | null
+  user?: MachineUserRef | null
+  operator?: MachineUserRef | null
+  createdBy?: string | MachineUserRef | null
+  registeredBy?: string | MachineUserRef | null
+  registeredByName?: string | null
+  operatorName?: string | null
+  userName?: string | null
   batches?: Array<{
-    batchCode: string
-    user?: { fullName: string | null }
+    id: string
+    userId?: string
+    user?: { fullName: string | null; email?: string | null }
     compostingPhases?: Array<{ phaseName: string }>
   }>
   latestReadings?: {
@@ -42,28 +60,65 @@ export interface MachineQueryParams {
 
 export type MachineListResponse = PaginatedResult<Machine>
 
-export function getMachineCode(machine: Pick<Machine, 'macAddress'>): string {
-  return machine.macAddress.replace(/:/g, '').slice(-6).toUpperCase()
-}
-
 export function isMachineOnline(machine: Pick<Machine, 'status'>): boolean {
   return machine.status === 'active' || machine.status === 'online'
 }
 
+function extractMachineUserName(ref?: string | MachineUserRef | null): string | null {
+  if (!ref) return null
+  if (typeof ref === 'string') return ref.trim() || null
+  const fullName = ref.fullName?.trim()
+  if (fullName) return fullName
+  if (ref.email) return ref.email.split('@')[0]
+  return null
+}
+
+export function getMachineDirectRegisteredBy(machine: Machine): string | null {
+  const direct =
+    extractMachineUserName(machine.registeredBy) ||
+    extractMachineUserName(machine.registeredByName) ||
+    extractMachineUserName(machine.operatorName) ||
+    extractMachineUserName(machine.userName) ||
+    extractMachineUserName(machine.user) ||
+    extractMachineUserName(machine.operator) ||
+    extractMachineUserName(machine.createdBy)
+  if (direct) return direct
+
+  for (const batch of machine.batches ?? []) {
+    const batchUserName = extractMachineUserName(batch.user)
+    if (batchUserName) return batchUserName
+  }
+
+  return null
+}
+
 export function getMachineRegisteredBy(machine: Machine): string {
   return (
-    machine.batches?.[0]?.user?.fullName ||
+    getMachineDirectRegisteredBy(machine) ||
     (machine.barangay?.name ? `${machine.barangay.name} Operator` : 'Operator')
   )
 }
 
+function formatMachinePhase(phase?: string): string {
+  const trimmed = phase?.trim()
+  if (!trimmed) return 'Mesophilic'
+  const lower = trimmed.toLowerCase()
+  if (lower.includes('complet')) return 'Completed'
+  if (lower.includes('cool')) return 'Cooling'
+  if (lower.includes('thermo')) return 'Thermophilic'
+  if (lower.includes('meso')) return 'Mesophilic'
+  return trimmed
+}
+
 export function getMachineCurrentBatch(
   machine: Machine
-): { code: string; stage: string } | null {
+): { id: string; stage: string } | null {
   const activeBatch = machine.batches?.[0]
   if (!activeBatch) return null
+  const phases = activeBatch.compostingPhases ?? []
+  const latestPhase = phases[phases.length - 1]?.phaseName
   return {
-    code: activeBatch.batchCode,
-    stage: activeBatch.compostingPhases?.[0]?.phaseName || 'Mesophilic',
+    id: activeBatch.id,
+    stage: formatMachinePhase(latestPhase),
   }
 }

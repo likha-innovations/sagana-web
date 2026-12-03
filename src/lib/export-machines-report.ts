@@ -1,5 +1,4 @@
 import {
-  getMachineCode,
   getMachineCurrentBatch,
   getMachineRegisteredBy,
   isMachineOnline,
@@ -51,11 +50,11 @@ export function exportMachinesReport({
     rows: machines.map((m) => {
       const batch = getMachineCurrentBatch(m)
       return [
-        getMachineCode(m),
+        m.id,
         m.name,
         getMachineRegisteredBy(m) || '—',
         isMachineOnline(m) ? 'Online' : 'Offline',
-        batch ? `${batch.code} (${batch.stage})` : 'Idle / None',
+        batch ? `${batch.id} (${batch.stage})` : 'Idle / None',
         formatDate(m.createdAt),
       ]
     }),

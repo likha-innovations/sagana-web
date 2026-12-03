@@ -1,7 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { X } from 'lucide-react'
 import {
-  getMachineCode,
   getMachineCurrentBatch,
   getMachineRegisteredBy,
   type Machine,
@@ -18,7 +17,6 @@ interface MachineInfoModalProps {
 
 interface BatchDisplayItem {
   id: string
-  batchCode: string
   startDate: string
   status: 'In progress' | 'Completed'
 }
@@ -29,7 +27,7 @@ export function MachineInfoModal({
   onClose,
 }: MachineInfoModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
-  const { data: batchesData } = useBatches({ pageSize: 100 })
+  const { data: batchesData } = useBatches({ pageSize: 1000 })
 
   useDialogFocus({
     isOpen: isOpen && Boolean(machine),
@@ -50,7 +48,6 @@ export function MachineInfoModal({
     if (matched.length > 0) {
       return matched.map((b) => ({
         id: b.id,
-        batchCode: b.batchCode,
         startDate: formatDate(b.startDate),
         status:
           b.completionDate || b.status?.toLowerCase() === 'completed'
@@ -108,7 +105,7 @@ export function MachineInfoModal({
                 Machine ID
               </label>
               <div className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-[#F5F5F3] px-4 sm:px-5 flex items-center text-xs text-text-email">
-                {getMachineCode(machine)}
+                {machine.id}
               </div>
             </div>
             <div>
@@ -135,7 +132,7 @@ export function MachineInfoModal({
                 Current batch
               </label>
               <div className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-[#F5F5F3] px-4 sm:px-5 flex items-center text-xs text-text-email">
-                {getMachineCurrentBatch(machine)?.code || '—'}
+                {getMachineCurrentBatch(machine)?.stage || '—'}
               </div>
             </div>
           </div>
@@ -156,7 +153,7 @@ export function MachineInfoModal({
                       className="rounded-2xl border border-border bg-white p-4 space-y-2"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-normal text-foreground">{batch.batchCode}</span>
+                        <span className="text-xs font-normal text-foreground">{batch.id}</span>
                         {batch.status === 'In progress' ? (
                           <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-brand-100 text-brand-700">
                             In progress
@@ -206,7 +203,7 @@ export function MachineInfoModal({
                           className="h-12 transition-colors hover:bg-black/2"
                         >
                           <td className="py-2.5 px-5 text-xs font-normal text-foreground">
-                            {batch.batchCode}
+                            {batch.id}
                           </td>
                           <td className="py-2.5 px-5 text-xs font-normal text-foreground">
                             {batch.startDate}

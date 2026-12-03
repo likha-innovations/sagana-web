@@ -13,18 +13,19 @@ import type { BatchRow } from '@/components/dashboard/recent-batches-table'
 import {
   type CompostBatch,
   getBatchPhase,
+  getBatchStartedBy,
   getDaysComposting,
   formatBatchDate,
 } from '@/types/batch'
-import { batchApi } from './batch.api'
+import { applyOperatorNamesToBatches, batchApi } from './batch.api'
 import { fetchMachineStatsAsOf } from './machine.api'
 import type { MachineStatsData } from '@/types/machine'
 import { createLogger } from '@/lib/logger'
 import { isDateInRange, resolveDateRange } from '@/lib/date-range'
 
 const logger = createLogger('Dashboard')
-import { fetchOperatorStatsAsOf } from './operator.api'
-import type { OperatorStatsData } from '@/types/operator'
+import { fetchOperatorStatsAsOf, operatorApi } from './operator.api'
+import type { OperatorAccount, OperatorStatsData } from '@/types/operator'
 
 export function computeDashboardData(
   machineStats: MachineStatsData,
@@ -46,7 +47,7 @@ export function computeDashboardData(
 
   const totalWaste = scopedBatches.reduce((sum, b) => sum + (b.totalWeight ?? 0), 0)
   const compostProducedNum = completedBatches.reduce(
-    (sum, b) => sum + (b.finalWeight ?? b.totalWeight ?? 0),
+    (sum, b) => sum + (b.finalWeight ?? 0),
     0
   )
   const avoidedMethane = totalWaste * 0.5
@@ -137,15 +138,22 @@ export function computeDashboardData(
   ]
 
 
-  const recentBatches: BatchRow[] = completedBatches.slice(0, 5).map((b) => ({
-    id: b.batchCode,
-    account: 'Operator',
-    barangay: operatorStats.barangayName || 'Assigned Barangay',
-    machine: b.machineName || 'Machine',
-    weight: `${b.totalWeight} kg`,
-    days: `${getDaysComposting(b)} days`,
-    completed: formatBatchDate(b.startDate),
-  }))
+  const recentBatches: BatchRow[] = [...completedBatches]
+    .sort((a, b) => {
+      const timeA = new Date(a.completionDate || a.startDate).getTime()
+      const timeB = new Date(b.completionDate || b.startDate).getTime()
+      return timeB - timeA
+    })
+    .slice(0, 5)
+    .map((b) => ({
+      id: b.id,
+      account: getBatchStartedBy(b),
+      barangay: operatorStats.barangayName !== 'Unknown' ? operatorStats.barangayName : 'Assigned Barangay',
+      machine: b.machineName || 'Machine',
+      weight: `${b.totalWeight} kg`,
+      days: `${getDaysComposting(b)} days`,
+      completed: formatBatchDate(b.completionDate || b.startDate),
+    }))
 
   return {
     kpis,
@@ -160,11 +168,11 @@ export function computeDashboardData(
   }
 }
 
-export async function fetchDashboardData(dateRange = 'this-month'): Promise<DashboardData> {
+export async function fetchDashboardData(dateRange = 'all'): Promise<DashboardData> {
   const resolved = resolveDateRange(dateRange)
   const asOf = resolved?.end
 
-  const [machineStats, operatorStats, batches] = await Promise.all([
+  const [machineStats, operatorStats, rawBatches, operators] = await Promise.all([
     fetchMachineStatsAsOf(asOf).catch((err) => {
       logger.warn('Failed to fetch machine stats:', err)
       return { registered: 0, online: 0, offline: 0 }
@@ -183,7 +191,15 @@ export async function fetchDashboardData(dateRange = 'this-month'): Promise<Dash
       logger.warn('Failed to fetch batches:', err)
       return []
     }),
+    operatorApi
+      .list()
+      .then((res) => (Array.isArray(res) ? res : []))
+      .catch((err) => {
+        logger.warn('Failed to fetch operators for recent batches:', err)
+        return [] as OperatorAccount[]
+      }),
   ])
 
+  const batches = applyOperatorNamesToBatches(rawBatches, operators)
   return computeDashboardData(machineStats, operatorStats, batches, dateRange)
 }

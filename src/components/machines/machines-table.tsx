@@ -1,6 +1,5 @@
 import { Skeleton } from '@/ui/skeleton'
 import {
-  getMachineCode,
   getMachineCurrentBatch,
   getMachineRegisteredBy,
   isMachineOnline,
@@ -111,7 +110,6 @@ export function MachinesTable({
       <div className="flex flex-col gap-3 sm:hidden">
         {machines.map((machine) => {
           const isOnline = isMachineOnline(machine)
-          const code = getMachineCode(machine)
           const registeredBy = getMachineRegisteredBy(machine)
           const currentBatch = getMachineCurrentBatch(machine)
           const dateRegistered = formatDate(machine.createdAt)
@@ -125,7 +123,7 @@ export function MachinesTable({
               <div className="flex items-center justify-between mb-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground truncate">{machine.name}</p>
-                  <p className="text-xs text-text-email">{code}</p>
+                  <p className="text-xs text-text-email">{machine.id}</p>
                 </div>
                 <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${isOnline ? 'bg-[#E4F4D6] text-[#3D7826]' : 'bg-[#FFEAEB] text-[#D92D20]'}`}>
                   {isOnline ? 'Online' : 'Offline'}
@@ -138,7 +136,7 @@ export function MachinesTable({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Current batch</span>
-                  <span className="text-foreground truncate ml-4 text-right">{currentBatch?.code || '—'}</span>
+                  <span className="text-foreground truncate ml-4 text-right">{currentBatch?.stage || '—'}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Date registered</span>
@@ -156,14 +154,13 @@ export function MachinesTable({
           <tbody className="divide-y divide-border">
             {machines.map((machine) => {
               const isOnline = isMachineOnline(machine)
-              const code = getMachineCode(machine)
               const registeredBy = getMachineRegisteredBy(machine)
               const registeredInitials = getInitials(registeredBy, 'OP')
               const currentBatch = getMachineCurrentBatch(machine)
               const dateRegistered = formatDate(machine.createdAt)
               return (
                 <tr key={machine.id} onClick={() => onView?.(machine)} className="min-h-14.5 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
-                  <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{code}</span></td>
+                  <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{machine.id}</span></td>
                   <td className="py-3 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{machine.name}</span></td>
                   <td className="py-3 pr-3">
                     <div className="flex items-center gap-3">
@@ -178,10 +175,7 @@ export function MachinesTable({
                   </td>
                   <td className="py-3 pr-3">
                     {currentBatch ? (
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-normal leading-[1.3] text-foreground wrap-break-word">{currentBatch.code}</span>
-                        <span className="text-xs font-normal leading-[1.3] text-text-email">{currentBatch.stage}</span>
-                      </div>
+                      <span className="text-xs font-normal leading-[140%] text-foreground">{currentBatch.stage}</span>
                     ) : (
                       <span className="text-xs text-text-email">—</span>
                     )}

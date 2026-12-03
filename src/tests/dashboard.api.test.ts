@@ -1,5 +1,5 @@
 import { computeDashboardData } from '@/api/dashboard.api'
-import { formatDateRangeLabel, resolveDateRange } from '@/lib/date-range'
+import { DATE_RANGE_OPTIONS, formatDateRangeLabel, resolveDateRange } from '@/lib/date-range'
 import {
   buildDashboardKpiPdfRows,
   buildShareDistributionPdfRows,
@@ -36,10 +36,9 @@ describe('dashboard.api', () => {
 
   const mockBatches: CompostBatch[] = [
     {
-      id: 'b-1',
+      id: 'CB2610QC001',
       machineId: 'm-1',
       userId: 'u-1',
-      batchCode: 'QC-001',
       status: 'active',
       startDate: '2026-10-01T00:00:00Z',
       completionDate: null,
@@ -51,16 +50,16 @@ describe('dashboard.api', () => {
       temperatureLogs: [],
     },
     {
-      id: 'b-2',
+      id: 'CB2609QC002',
       machineId: 'm-2',
       userId: 'u-2',
-      batchCode: 'QC-002',
       status: 'completed',
       startDate: '2026-09-01T00:00:00Z',
       completionDate: '2026-09-20T00:00:00Z',
       totalWeight: 300,
       finalWeight: 180,
       machineName: 'Machine 2',
+      user: { fullName: 'Maria Santos' },
       compostingPhases: [],
       feedstocks: [],
       temperatureLogs: [],
@@ -90,9 +89,34 @@ describe('dashboard.api', () => {
       { name: 'Suspended', value: 1, color: '#DCDBD5' },
     ])
 
-    // Recent batches: 1 completed batch
+    // Recent batches: 1 completed batch using id, completionDate, and resolved operator name
     expect(data.recentBatches).toHaveLength(1)
-    expect(data.recentBatches[0].id).toBe('QC-002')
+    expect(data.recentBatches[0].id).toBe('CB2609QC002')
+    expect(data.recentBatches[0].account).toBe('Maria Santos')
+    expect(data.recentBatches[0].completed).toBe('Sep 20, 2026')
+  })
+
+  it('sorts completed recent batches descending by completionDate and does not count missing finalWeight as compost produced', () => {
+    const data = computeDashboardData(machineStats, operatorStats, [
+      ...mockBatches,
+      {
+        id: 'CB2609QC003',
+        machineId: 'm-3',
+        userId: 'u-3',
+        status: 'completed',
+        startDate: '2026-09-05T00:00:00Z',
+        completionDate: '2026-09-25T00:00:00Z',
+        totalWeight: 100,
+        finalWeight: null,
+        machineName: 'Machine 3',
+        compostingPhases: [],
+        feedstocks: [],
+        temperatureLogs: [],
+      },
+    ])
+
+    expect(data.kpis.find((k) => k.label === 'Curing-ready compost produced')?.value).toBe('180')
+    expect(data.recentBatches.map((r) => r.id)).toEqual(['CB2609QC003', 'CB2609QC002'])
   })
 
   it('handles empty datasets gracefully without crashing', () => {
@@ -131,12 +155,18 @@ describe('dashboard.api', () => {
     expect(emptyMonth.totalThisMonth).toBe(0)
   })
 
-  it('resolves this-month bounds and formats export period labels consistently', () => {
-    const range = resolveDateRange('this-month')
-    expect(range).not.toBeNull()
-    expect(range?.start.getDate()).toBe(1)
+  it('excludes this-month from date range presets and resolves active presets cleanly', () => {
+    expect(DATE_RANGE_OPTIONS.some((o) => o.value === 'this-month')).toBe(false)
+    expect(DATE_RANGE_OPTIONS.map((o) => o.value)).toEqual(['all', '7d', '30d', 'this-year'])
+    expect(resolveDateRange('all')).toBeNull()
+    const yearRange = resolveDateRange('this-year')
+    expect(yearRange).not.toBeNull()
+    expect(yearRange?.start.getMonth()).toBe(0)
+    expect(yearRange?.start.getDate()).toBe(1)
     expect(formatDateRangeLabel('all')).toBe('All Time')
     expect(formatDateRangeLabel('7d')).toBe('Last 7 Days')
+    expect(formatDateRangeLabel('30d')).toBe('Last 30 Days')
+    expect(formatDateRangeLabel('this-year')).toBe('This Year')
     expect(formatDateRangeLabel('custom:2026-10-01_2026-10-31')).toBe('Oct 1–31, 2026')
   })
 

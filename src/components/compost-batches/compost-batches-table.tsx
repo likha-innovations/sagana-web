@@ -3,6 +3,7 @@ import {
   type CompostBatch,
   type BatchPhase,
   getBatchPhase,
+  getBatchStartedBy,
   getDaysComposting,
   formatBatchDate,
 } from '@/types/batch'
@@ -128,6 +129,7 @@ export function CompostBatchesTable({
           const phase = getBatchPhase(batch)
           const days = getDaysComposting(batch)
           const startedOn = formatBatchDate(batch.startDate)
+          const startedBy = getBatchStartedBy(batch)
 
           return (
             <button
@@ -137,12 +139,16 @@ export function CompostBatchesTable({
               className="w-full text-left rounded-2xl border border-border bg-white p-4 active:bg-[#F2F1EB] transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-semibold text-foreground truncate mr-3">{batch.batchCode}</p>
+                <p className="text-sm font-semibold text-foreground truncate mr-3">{batch.id}</p>
                 <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${getStatusBadgeClasses(phase)}`}>
                   {phase}
                 </span>
               </div>
               <div className="flex flex-col gap-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-text-email">Started by</span>
+                  <span className="text-foreground truncate ml-4 text-right">{getBatchStartedBy(batch)}</span>
+                </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Machine</span>
                   <span className="text-foreground truncate ml-4 text-right">{batch.machineName || 'Unknown Machine'}</span>
@@ -176,8 +182,8 @@ export function CompostBatchesTable({
 
               return (
                 <tr key={batch.id} onClick={() => onView?.(batch)} className="h-13.5 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
-                  <td className="py-2 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{batch.batchCode}</span></td>
-                  <td className="py-2 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">Operator</span></td>
+                  <td className="py-2 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{batch.id}</span></td>
+                  <td className="py-2 pr-3"><span className="block truncate text-xs font-normal leading-[140%] text-foreground">{getBatchStartedBy(batch)}</span></td>
                   <td className="py-2 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{batch.machineName || 'Unknown Machine'}</span></td>
                   <td className="py-2 pr-3">
                     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${getStatusBadgeClasses(phase)}`}>{phase}</span>

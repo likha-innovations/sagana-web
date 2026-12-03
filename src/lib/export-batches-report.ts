@@ -1,6 +1,7 @@
 import {
   type CompostBatch,
   getBatchPhase,
+  getBatchStartedBy,
   getDaysComposting,
   formatBatchDate,
 } from '@/types/batch'
@@ -51,8 +52,8 @@ export function exportBatchesReport({
     summary: `Summary: ${batches.length} total batch${batches.length === 1 ? '' : 'es'} found (${ongoingCount} active / in progress, ${completedCount} completed)`,
     columns: BATCH_COLUMNS,
     rows: batches.map((b) => [
-      b.batchCode,
-      'Operator',
+      b.id,
+      getBatchStartedBy(b),
       b.machineName || 'Machine',
       getBatchPhase(b),
       `${b.totalWeight} kg`,
