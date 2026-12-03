@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, type ChangeEvent } from 'react'
 import { X, Archive, Check, Loader2 } from 'lucide-react'
 import type {
   OperatorAccount,
@@ -6,7 +6,7 @@ import type {
 } from '@/types/operator'
 import { getOperatorBarangayName, splitFullName } from '@/types/operator'
 import { useDialogFocus } from '@/hooks/use-dialog-focus'
-import { formatBirthday, formatDate } from '@/lib/utils'
+import { formatBirthday, formatDate, stripEmoji } from '@/lib/utils'
 
 interface UserInfoModalProps {
   isOpen: boolean
@@ -74,8 +74,8 @@ function UserInfoModalContent({
     setBirthday(initialBirthday)
   }
 
-  const handleBirthdayChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value
+  const handleBirthdayChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const val = stripEmoji(e.target.value).replace(/[^\d/]/g, '').slice(0, 10)
 
     const digitsOnly = val.replace(/\D/g, '')
     if (
@@ -87,7 +87,7 @@ function UserInfoModalContent({
       return
     }
 
-    setBirthday(val.replace(/[^\d/]/g, '').slice(0, 10))
+    setBirthday(val)
   }
 
   const handleSave = async () => {
@@ -158,7 +158,7 @@ function UserInfoModalContent({
                   id="user-info-first-name"
                   type="text"
                   value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  onChange={(e) => setFirstName(stripEmoji(e.target.value))}
                   className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 sm:px-5 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
               </div>
@@ -170,24 +170,42 @@ function UserInfoModalContent({
                   id="user-info-last-name"
                   type="text"
                   value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  onChange={(e) => setLastName(stripEmoji(e.target.value))}
                   className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 sm:px-5 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
               </div>
             </div>
 
-            <div>
-              <label htmlFor="user-info-birthday" className="block text-xs font-bold text-foreground mb-1.5 sm:mb-2">
-                Date of Birth
-              </label>
-              <input
-                id="user-info-birthday"
-                type="text"
-                value={birthday}
-                onChange={handleBirthdayChange}
-                placeholder="mm/dd/yyyy"
-                className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 sm:px-5 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+              <div>
+                <label htmlFor="user-info-birthday" className="block text-xs font-bold text-foreground mb-1.5 sm:mb-2">
+                  Date of Birth
+                </label>
+                <input
+                  id="user-info-birthday"
+                  type="text"
+                  value={birthday}
+                  onChange={handleBirthdayChange}
+                  placeholder="mm/dd/yyyy"
+                  className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 sm:px-5 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <span
+                  id="user-info-id-label"
+                  className="block text-xs font-bold text-foreground mb-1.5 sm:mb-2"
+                >
+                  User ID
+                </span>
+                <div
+                  aria-labelledby="user-info-id-label"
+                  title={operator.id}
+                  className="flex h-11 sm:h-13 w-full items-center rounded-[14px] sm:rounded-[18px] border border-border bg-[#F5F5F3] px-4 sm:px-5 text-xs text-text-email truncate select-all"
+                >
+                  {operator.id || '—'}
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 sm:gap-5">
