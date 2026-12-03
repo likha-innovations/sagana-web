@@ -103,3 +103,10 @@ export function paginateList<T>(
     totalPages,
   }
 }
+
+// Matches full emoji sequences: keycaps (1️⃣), flags (🇵🇭), ZWJ chains (👨‍👩‍👧), skin-toned, and stray presentation selectors.
+const EMOJI_REGEX = /(?:[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}+|(?:[\u00A9\u00AE\u2122]\uFE0F|(?![\u00A9\u00AE\u2122])(?:\p{Extended_Pictographic}|\p{Emoji_Modifier})(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier}|[\u{E0020}-\u{E007F}])*(?:\u200D(?![\u00A9\u00AE\u2122])(?:\p{Extended_Pictographic}|\p{Emoji_Modifier})(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier}|[\u{E0020}-\u{E007F}])*)*)|[\uFE0F\u20E3\u{E0020}-\u{E007F}])/gu
+
+export function stripEmoji(value: string): string {
+  return value.replace(EMOJI_REGEX, '')
+}

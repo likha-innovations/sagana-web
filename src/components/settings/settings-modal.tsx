@@ -9,7 +9,7 @@ import { PasswordChecklist } from '@/components/auth/password-checklist'
 import { extractClerkErrorMessage, isPasswordValid } from '@/lib/password-reset'
 import { useDialogFocus } from '@/hooks/use-dialog-focus'
 import { createLogger } from '@/lib/logger'
-import { getInitials } from '@/lib/utils'
+import { getInitials, stripEmoji } from '@/lib/utils'
 
 const logger = createLogger('SettingsModal')
 
@@ -322,7 +322,7 @@ function AccountSettingsModalContent({ onClose }: { onClose: () => void }) {
                   <input
                     type="text"
                     value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
+                    onChange={(e) => setFirstName(stripEmoji(e.target.value))}
                     className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 sm:px-5 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                   />
                 </div>
@@ -331,7 +331,7 @@ function AccountSettingsModalContent({ onClose }: { onClose: () => void }) {
                   <input
                     type="text"
                     value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
+                    onChange={(e) => setLastName(stripEmoji(e.target.value))}
                     className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 sm:px-5 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                   />
                 </div>
@@ -403,7 +403,7 @@ function AccountSettingsModalContent({ onClose }: { onClose: () => void }) {
                   type={showCurrentPassword ? 'text' : 'password'}
                   value={currentPassword}
                   onChange={(e) => {
-                    setCurrentPassword(e.target.value)
+                    setCurrentPassword(stripEmoji(e.target.value))
                     if (currentPasswordError) setCurrentPasswordError(null)
                   }}
                   placeholder="Current password"
@@ -480,7 +480,7 @@ function AccountSettingsModalContent({ onClose }: { onClose: () => void }) {
                   type={showNewPassword ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => {
-                    setNewPassword(e.target.value)
+                    setNewPassword(stripEmoji(e.target.value))
                     if (newPasswordError) setNewPasswordError(false)
                     if (passwordError) setPasswordError(null)
                   }}
@@ -509,7 +509,7 @@ function AccountSettingsModalContent({ onClose }: { onClose: () => void }) {
                   type={showConfirmPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => {
-                    setConfirmPassword(e.target.value)
+                    setConfirmPassword(stripEmoji(e.target.value))
                     if (confirmPasswordError) setConfirmPasswordError(false)
                     if (passwordError) setPasswordError(null)
                   }}

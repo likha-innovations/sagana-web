@@ -6,6 +6,7 @@ import { SessionPersistenceError } from '@/lib/session-persistence'
 import { createLogger } from '@/lib/logger'
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import saganaLogo from '@/assets/sagana-logo.png'
+import { stripEmoji } from '@/lib/utils'
 
 const logger = createLogger('SignInPage')
 
@@ -133,7 +134,7 @@ export function SignInPage() {
                   type="email"
                   value={email}
                   onChange={(e) => {
-                    setEmail(e.target.value)
+                    setEmail(stripEmoji(e.target.value))
                     if (hasError) {
                       setHasError(false)
                       setErrorMessage(null)
@@ -164,7 +165,7 @@ export function SignInPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => {
-                    setPassword(e.target.value)
+                    setPassword(stripEmoji(e.target.value))
                     if (hasError) {
                       setHasError(false)
                       setErrorMessage(null)
@@ -186,9 +187,8 @@ export function SignInPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className={`absolute right-0 top-0 h-13 w-12 min-h-11 flex items-center justify-center transition-colors cursor-pointer ${
-                    hasError ? 'text-red-500 hover:text-red-600' : 'text-text-secondary hover:text-foreground'
-                  }`}
+                  className={`absolute right-0 top-0 h-13 w-12 min-h-11 flex items-center justify-center transition-colors cursor-pointer ${hasError ? 'text-red-500 hover:text-red-600' : 'text-text-secondary hover:text-foreground'
+                    }`}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? (
