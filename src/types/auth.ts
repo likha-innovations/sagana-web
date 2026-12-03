@@ -5,6 +5,8 @@ export type UserRole = z.infer<typeof userRoleSchema>
 
 export const userSchema = z.object({
   id: z.string(),
+  firstName: z.string().nullable().optional(),
+  lastName: z.string().nullable().optional(),
   fullName: z.string().nullable().optional(),
   email: z.string().email('Invalid email address'),
   contactNumber: z.string().nullable().optional(),
