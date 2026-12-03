@@ -14,14 +14,14 @@ type DashboardHeaderProps = {
 
 export function DashboardHeader({
   barangay = 'Assigned Barangay',
-  dateRange = 'this-month',
+  dateRange = 'all',
   onDateRangeChange,
   onExportPdf,
   onExportSheets,
   onExport,
 }: DashboardHeaderProps) {
-  const handlePdfExport = onExportPdf ?? onExport ?? (() => {})
-  const handleSheetsExport = onExportSheets ?? (() => {})
+  const handlePdfExport = onExportPdf ?? onExport ?? (() => { })
+  const handleSheetsExport = onExportSheets ?? (() => { })
 
   return (
     <header className="flex flex-col gap-3">

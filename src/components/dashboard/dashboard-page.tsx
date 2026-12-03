@@ -16,7 +16,7 @@ const logger = createLogger('DashboardPage')
 
 export function DashboardPage() {
   const { user } = useAuthContext()
-  const [dateRange, setDateRange] = useState<string>('this-month')
+  const [dateRange, setDateRange] = useState<string>('all')
   const dashboardData = useDashboardData(dateRange)
   const { kpis, phaseData, userStatusData, recentBatches, totalThisMonth, barangayName } = dashboardData
   const resolvedBarangay = barangayName || user?.location || 'Assigned Barangay'
@@ -73,7 +73,7 @@ export function DashboardPage() {
       <RecentBatchesTable
         rows={recentBatches}
         totalThisMonth={totalThisMonth}
-        periodLabel={dateRange === 'this-month' ? undefined : periodLabel}
+        periodLabel={periodLabel}
       />
     </div>
   )

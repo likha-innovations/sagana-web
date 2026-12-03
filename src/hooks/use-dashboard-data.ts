@@ -16,7 +16,7 @@ export const dashboardKeys = {
   byDateRange: (dateRange: string) => ['dashboard', 'data', dateRange] as const,
 }
 
-export function useDashboardData(dateRange = 'this-month'): UseDashboardDataResult {
+export function useDashboardData(dateRange = 'all'): UseDashboardDataResult {
   const { isConnected } = useSocketContext()
 
   const query = useQuery<DashboardData>({

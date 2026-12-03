@@ -1,6 +1,5 @@
 import type { DashboardData } from '@/types/dashboard'
 import type { KpiCardProps } from '@/components/dashboard/kpi-card'
-import { getCurrentMonthDateRange } from './date-range'
 import {
   createBasePdfDoc,
   addReportHeader,
@@ -64,7 +63,7 @@ export function buildShareDistributionPdfRows(
 export function exportDashboardReport({
   data,
   barangay = 'Assigned Barangay',
-  dateRange = getCurrentMonthDateRange(),
+  dateRange = 'All Time',
 }: ExportDashboardReportOptions): void {
   const { kpis, phaseData, userStatusData, recentBatches, totalThisMonth } = data
 

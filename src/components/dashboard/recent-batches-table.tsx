@@ -1,3 +1,5 @@
+import { Link } from 'react-router'
+
 export type BatchRow = {
     id: string
     account: string
@@ -37,9 +39,12 @@ export function RecentBatchesTable({ rows, totalThisMonth, periodLabel }: Recent
                             Latest stabilization completions across pilot sites
                         </p>
                     </div>
-                    <span className="shrink-0 text-xs font-bold text-primary select-none cursor-default mt-0.5">
+                    <Link
+                        to="/admin/compost-batches"
+                        className="shrink-0 text-xs font-bold text-primary hover:underline cursor-pointer mt-0.5"
+                    >
                         View all batches →
-                    </span>
+                    </Link>
                 </div>
 
                 <div className="flex flex-col gap-3 sm:hidden">
@@ -130,7 +135,7 @@ export function RecentBatchesTable({ rows, totalThisMonth, periodLabel }: Recent
 
             <div className="mt-auto pt-4">
                 <p className="text-xs font-medium leading-[1.4] text-foreground">
-                    Showing {rows.length} of {totalThisMonth || rows.length} completed batches{periodLabel ? ` (${periodLabel})` : ' this month'}
+                    Showing {rows.length} of {totalThisMonth || rows.length} completed batches{periodLabel ? ` (${periodLabel})` : ''}
                 </p>
             </div>
         </article>
