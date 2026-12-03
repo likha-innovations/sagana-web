@@ -17,12 +17,12 @@ interface MachinesTableProps {
 }
 
 const MACHINE_COLUMNS = [
-  { label: 'Machine ID', widthClass: 'w-[11%]' },
-  { label: 'Machine Name', widthClass: 'w-[20%]' },
-  { label: 'Registered by', widthClass: 'w-[19%]' },
-  { label: 'Connection status', widthClass: 'w-[13%]' },
-  { label: 'Current batch', widthClass: 'w-[25%]' },
-  { label: 'Date registered', widthClass: 'w-[12%]' },
+  { label: 'Machine ID', widthClass: 'w-[13%]' },
+  { label: 'Machine Name', widthClass: 'w-[24%]' },
+  { label: 'Registered by', widthClass: 'w-[17%]' },
+  { label: 'Connection status', widthClass: 'w-[16%]' },
+  { label: 'Current batch', widthClass: 'w-[16%]' },
+  { label: 'Date registered', widthClass: 'w-[14%]' },
 ] as const
 
 export function MachinesTable({
@@ -36,8 +36,12 @@ export function MachinesTable({
   const tableHeader = (
     <thead>
       <tr className="border-b border-border text-xs font-semibold text-foreground">
-        {MACHINE_COLUMNS.map((col) => (
-          <th key={col.label} scope="col" className={`${col.widthClass} pb-3 font-semibold`}>
+        {MACHINE_COLUMNS.map((col, idx) => (
+          <th
+            key={col.label}
+            scope="col"
+            className={`${col.widthClass} whitespace-nowrap pb-3 ${idx < MACHINE_COLUMNS.length - 1 ? 'pr-3' : ''} font-semibold`}
+          >
             {col.label}
           </th>
         ))}
@@ -164,7 +168,7 @@ export function MachinesTable({
               return (
                 <tr key={machine.id} onClick={() => onView?.(machine)} className="min-h-14.5 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
                   <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{machine.id}</span></td>
-                  <td className="py-3 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{machine.name}</span></td>
+                  <td className="py-3 pr-3"><span className="block truncate text-xs font-normal leading-[140%] text-foreground">{machine.name}</span></td>
                   <td className="py-3 pr-3">
                     {hasRegisteredBy ? (
                       <div className="flex items-center gap-3">
