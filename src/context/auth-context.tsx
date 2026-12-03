@@ -18,7 +18,11 @@ import {
   requireKeepSignedInPersistence,
   shouldExpireSessionOnBoot,
 } from '@/lib/session-persistence'
-import { extractClerkErrorMessage, isClerkSessionExistsError } from '@/lib/password-reset'
+import {
+  extractClerkErrorMessage,
+  isClerkIdentifierNotFoundError,
+  isClerkSessionExistsError,
+} from '@/lib/password-reset'
 
 const logger = createLogger('AuthContext')
 
@@ -60,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [dbUser, setDbUser] = useState<User | null>(null)
   const [isProfileFetched, setIsProfileFetched] = useState(false)
   const isExpiringBootSessionRef = useRef(false)
+  const isUnregisteredResetAttemptRef = useRef(false)
 
   const needsSessionExpiry = Boolean(authLoaded && isSignedIn && shouldExpireSessionOnBoot())
 
@@ -145,7 +150,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         null,
       email: clerkUser.primaryEmailAddress?.emailAddress || '',
       contactNumber: (dbUser?.contactNumber || (unsafeMeta.contactNumber as string)) || null,
-      location: (dbUser?.location || (unsafeMeta.location as string)) || null,
+      location:
+        (dbUser?.location || dbUser?.barangay?.name || (unsafeMeta.location as string)) || null,
+      barangayId: dbUser?.barangayId ?? null,
+      barangay: dbUser?.barangay ?? null,
       role,
       status: 'active',
     }
@@ -254,14 +262,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error('Password reset service is currently initializing. Please try again.')
       }
 
+      isUnregisteredResetAttemptRef.current = false
       const validated = resetPasswordRequestSchema.parse({ email })
-      await withCleanClerkSession(() =>
-        signInResource.create({
-          strategy: 'reset_password_email_code',
-          identifier: validated.email,
-        })
-      )
-      logger.info(`Password reset email sent to ${validated.email}`)
+      try {
+        await withCleanClerkSession(() =>
+          signInResource.create({
+            strategy: 'reset_password_email_code',
+            identifier: validated.email,
+          })
+        )
+        logger.info(`Password reset email sent to ${validated.email}`)
+      } catch (err: unknown) {
+        if (!isClerkIdentifierNotFoundError(err)) throw err
+        // Suppress non-existent account errors so reset flow proceeds to OTP step without leaking account existence.
+        isUnregisteredResetAttemptRef.current = true
+        logger.info(`Password reset OTP flow simulated for unregistered identifier: ${validated.email}`)
+      }
     },
     [clerk, clerkSignIn, withCleanClerkSession]
   )
@@ -274,6 +290,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const validated = verifyCodeSchema.parse({ code })
+      if (isUnregisteredResetAttemptRef.current) {
+        throw new Error('Incorrect one-time code')
+      }
+
       const result = await signInResource.attemptFirstFactor({
         strategy: 'reset_password_email_code',
         code: validated.code,
@@ -296,6 +316,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const signInResource = clerk.client?.signIn ?? clerkSignIn
       if (!signInResource) {
         throw new Error('Password reset service is currently initializing. Please try again.')
+      }
+
+      if (isUnregisteredResetAttemptRef.current) {
+        throw new Error('Incorrect one-time code')
       }
 
       const trimmedCode = code?.trim()

@@ -9,6 +9,16 @@ export const userSchema = z.object({
   email: z.string().email('Invalid email address'),
   contactNumber: z.string().nullable().optional(),
   location: z.string().nullable().optional(),
+  barangayId: z.string().nullable().optional(),
+  barangay: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      status: z.string().optional(),
+      createdAt: z.string().optional(),
+    })
+    .nullable()
+    .optional(),
   role: userRoleSchema,
   status: z.string().default('active'),
   createdAt: z.string().optional(),

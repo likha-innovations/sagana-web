@@ -27,6 +27,7 @@ import {
   isPasswordValid,
 } from '@/lib/password-reset'
 import { createLogger } from '@/lib/logger'
+import { stripEmoji } from '@/lib/utils'
 
 const logger = createLogger('ForgotPasswordPage')
 
@@ -59,7 +60,7 @@ export function ForgotPasswordPage() {
   } = useAuthContext()
   const isPreparingReset = resetPrepStatus === 'pending'
 
-  const initialEmail = searchParams.get('email') || ''
+  const initialEmail = stripEmoji(searchParams.get('email') || '')
   const initialStep: ForgotStep =
     searchParams.get('step') === 'otp' && initialEmail ? 'otp' : 'email'
   const [step, setStep] = useState<ForgotStep>(initialStep)
@@ -150,7 +151,7 @@ export function ForgotPasswordPage() {
       if (stepAttemptRef.current !== attemptId) return
       logger.warn('Password reset request failed:', err)
       setEmailError(
-        extractClerkErrorMessage(err, 'Unable to find account with this email address')
+        extractClerkErrorMessage(err, 'Unable to send verification code. Please try again.')
       )
     } finally {
       if (stepAttemptRef.current === attemptId) {
@@ -371,7 +372,7 @@ export function ForgotPasswordPage() {
                       type="email"
                       value={email}
                       onChange={(e) => {
-                        setEmail(e.target.value)
+                        setEmail(stripEmoji(e.target.value))
                         if (emailError) setEmailError(null)
                       }}
                       placeholder="Email address"
@@ -538,7 +539,7 @@ export function ForgotPasswordPage() {
                       type={showNewPassword ? 'text' : 'password'}
                       value={newPassword}
                       onChange={(e) => {
-                        setNewPassword(e.target.value)
+                        setNewPassword(stripEmoji(e.target.value))
                         if (newPasswordError) setNewPasswordError(false)
                         if (passwordError) setPasswordError(null)
                       }}
@@ -578,7 +579,7 @@ export function ForgotPasswordPage() {
                       type={showConfirmPassword ? 'text' : 'password'}
                       value={confirmPassword}
                       onChange={(e) => {
-                        setConfirmPassword(e.target.value)
+                        setConfirmPassword(stripEmoji(e.target.value))
                         if (confirmPasswordError) setConfirmPasswordError(false)
                         if (passwordError) setPasswordError(null)
                       }}
