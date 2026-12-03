@@ -8,6 +8,7 @@ import { getBatchPhase, getBatchStartedBy, type CompostBatch } from '@/types/bat
 import { getOperatorName, type OperatorAccount } from '@/types/operator'
 import {
   getMachineDirectRegisteredBy,
+  getMachineUserIds,
   isMachineOnline,
   type Machine,
   type MachineListResponse,
@@ -83,7 +84,9 @@ function findCurrentMachineBatches(
   return selected.map((b) => ({
     id: b.id,
     userId: b.userId,
-    user: b.user ? { fullName: b.user.fullName ?? null, email: b.user.email } : undefined,
+    user: b.user
+      ? { id: b.user.id, fullName: b.user.fullName ?? null, email: b.user.email }
+      : undefined,
     compostingPhases: [{ phaseName: resolveBatchStageLabel(b) }],
   }))
 }
@@ -92,29 +95,26 @@ function findDirectOperatorIdForMachine(
   machine: Machine,
   operatorById: Map<string, string>
 ): string | null {
-  const createdById =
-    typeof machine.createdBy === 'object' && machine.createdBy ? machine.createdBy.id : undefined
-  const candidateId =
-    machine.registeredById ||
-    machine.userId ||
-    machine.createdById ||
-    machine.operatorId ||
-    machine.user?.id ||
-    machine.operator?.id ||
-    createdById ||
-    machine.batches?.find((b) => b.userId)?.userId
-  return candidateId ? operatorById.get(candidateId) ?? null : null
+  for (const id of getMachineUserIds(machine)) {
+    const mappedName = operatorById.get(id)
+    if (mappedName) return mappedName
+  }
+  return null
 }
 
 function findBarangayOperatorFallback(
   machine: Machine,
   operators: OperatorAccount[]
-): string | null {
+): { id: string; name: string } | null {
   const barangayOps = operators.filter((op) => op.barangayId === machine.barangayId)
   const activeBarangayOps = barangayOps.filter((op) => op.status === 'active')
-  if (activeBarangayOps.length === 1) return getOperatorName(activeBarangayOps[0])
-  if (barangayOps.length === 1) return getOperatorName(barangayOps[0])
-  return null
+  const matched =
+    activeBarangayOps.length === 1
+      ? activeBarangayOps[0]
+      : barangayOps.length === 1
+        ? barangayOps[0]
+        : null
+  return matched ? { id: matched.id, name: getOperatorName(matched) } : null
 }
 
 async function listOperatorsSafely(): Promise<OperatorAccount[]> {
@@ -164,17 +164,24 @@ async function enrichMachines(machines: Machine[]): Promise<Machine[]> {
         : findCurrentMachineBatches(machine, batches)
 
     const currentName = getMachineDirectRegisteredBy(machine)
-    const resolvedName = currentName
+    const batchResolvedName = currentName
       ? null
-      : findOperatorNameFromBatches(machine, batches, operatorById) ||
-      findBarangayOperatorFallback(machine, operators)
+      : findOperatorNameFromBatches(machine, batches, operatorById)
+    const barangayFallback =
+      currentName || batchResolvedName
+        ? null
+        : findBarangayOperatorFallback(machine, operators)
 
-    if (!updatedBatches && !resolvedName) return machine
+    const resolvedName = batchResolvedName ?? barangayFallback?.name ?? null
+    const resolvedUserId = !machine.userId ? (barangayFallback?.id ?? null) : null
+
+    if (!updatedBatches && !resolvedName && !resolvedUserId) return machine
 
     return {
       ...machine,
       ...(updatedBatches ? { batches: updatedBatches } : {}),
       ...(resolvedName ? { registeredBy: resolvedName } : {}),
+      ...(resolvedUserId ? { userId: resolvedUserId } : {}),
     }
   })
 }
@@ -200,10 +207,14 @@ export async function fetchMachines(
   const q = search.trim().toLowerCase()
 
   const filtered = allMachines.filter((machine) => {
+    const registeredBy = getMachineDirectRegisteredBy(machine)
+    const userIds = getMachineUserIds(machine)
     const matchesSearch =
       !q ||
       machine.id.toLowerCase().includes(q) ||
-      machine.name.toLowerCase().includes(q)
+      machine.name.toLowerCase().includes(q) ||
+      Boolean(registeredBy && registeredBy.toLowerCase().includes(q)) ||
+      userIds.some((id) => id.toLowerCase().includes(q))
 
     const machineStatus = isMachineOnline(machine) ? 'online' : 'offline'
     const matchesStatus =

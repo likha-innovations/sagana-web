@@ -32,7 +32,7 @@ export interface Machine {
   batches?: Array<{
     id: string
     userId?: string
-    user?: { fullName: string | null; email?: string | null }
+    user?: { id?: string; fullName: string | null; email?: string | null }
     compostingPhases?: Array<{ phaseName: string }>
   }>
   latestReadings?: {
@@ -90,6 +90,34 @@ export function getMachineDirectRegisteredBy(machine: Machine): string | null {
   }
 
   return null
+}
+
+export function getMachineUserIds(machine: Machine): string[] {
+  const ids = new Set<string>()
+  const add = (value?: string | null) => {
+    const trimmed = value?.trim()
+    if (trimmed) ids.add(trimmed)
+  }
+
+  add(machine.userId)
+  add(machine.registeredById)
+  add(machine.createdById)
+  add(machine.operatorId)
+  add(machine.user?.id)
+  add(machine.operator?.id)
+  if (typeof machine.createdBy === 'object' && machine.createdBy) {
+    add(machine.createdBy.id)
+  }
+  if (typeof machine.registeredBy === 'object' && machine.registeredBy) {
+    add(machine.registeredBy.id)
+  }
+
+  for (const batch of machine.batches ?? []) {
+    add(batch.userId)
+    add(batch.user?.id)
+  }
+
+  return Array.from(ids)
 }
 
 export function getMachineRegisteredBy(machine: Machine): string {
