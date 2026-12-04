@@ -4,7 +4,7 @@ import type {
   OperatorAccount,
   UpdateOperatorInput,
 } from '@/types/operator'
-import { getOperatorBarangayName, splitFullName } from '@/types/operator'
+import { getOperatorBarangayName, resolveNameParts } from '@/types/operator'
 import { useDialogFocus } from '@/hooks/use-dialog-focus'
 import { formatBirthday, formatDate, stripEmoji } from '@/lib/utils'
 
@@ -27,7 +27,15 @@ function UserInfoModalContent({
   onSave: (operator: OperatorAccount, data: UpdateOperatorInput) => Promise<void>
   onArchive: (operator: OperatorAccount) => Promise<void>
 }) {
-  const initialName = useMemo(() => splitFullName(operator.fullName), [operator.fullName])
+  const initialName = useMemo(
+    () =>
+      resolveNameParts({
+        firstName: operator.firstName,
+        lastName: operator.lastName,
+        fullName: operator.fullName,
+      }),
+    [operator.firstName, operator.lastName, operator.fullName]
+  )
   const [firstName, setFirstName] = useState(initialName.firstName)
   const [lastName, setLastName] = useState(initialName.lastName)
   const [birthday, setBirthday] = useState(() => formatBirthday(operator.birthday))

@@ -141,13 +141,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const role = (dbUser?.role || publicMeta.role || unsafeMeta.role || 'operator') as UserRole
 
+    const firstName =
+      dbUser?.firstName?.trim() ||
+      clerkUser.firstName?.trim() ||
+      null
+    const lastName =
+      dbUser?.lastName?.trim() ||
+      clerkUser.lastName?.trim() ||
+      null
+    const fullName =
+      [firstName, lastName].filter(Boolean).join(' ') ||
+      dbUser?.fullName ||
+      clerkUser.fullName ||
+      null
+
     return {
       id: clerkUser.id,
-      fullName:
-        dbUser?.fullName ||
-        clerkUser.fullName ||
-        `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() ||
-        null,
+      firstName,
+      lastName,
+      fullName,
       email: clerkUser.primaryEmailAddress?.emailAddress || '',
       contactNumber: (dbUser?.contactNumber || (unsafeMeta.contactNumber as string)) || null,
       location:

@@ -5,6 +5,8 @@ export type OperatorStatus = 'active' | 'suspended'
 
 export interface OperatorAccount {
   id: string
+  firstName?: string | null
+  lastName?: string | null
   fullName: string | null
   email: string
   role: string
@@ -40,9 +42,10 @@ export interface UpdateOperatorInput {
 }
 
 export function getOperatorName(
-  op: Pick<OperatorAccount, 'fullName' | 'email'>
+  op: Pick<OperatorAccount, 'firstName' | 'lastName' | 'fullName' | 'email'>
 ): string {
-  return op.fullName?.trim() || op.email.split('@')[0]
+  const merged = [op.firstName, op.lastName].filter(Boolean).join(' ').trim()
+  return merged || op.fullName?.trim() || op.email.split('@')[0]
 }
 
 export function splitFullName(fullName?: string | null): {
@@ -54,6 +57,20 @@ export function splitFullName(fullName?: string | null): {
     firstName: parts[0] || '',
     lastName: parts.slice(1).join(' '),
   }
+}
+
+export function resolveNameParts(source?: {
+  firstName?: string | null
+  lastName?: string | null
+  fullName?: string | null
+} | null): { firstName: string; lastName: string } {
+  if (source?.firstName != null || source?.lastName != null) {
+    return {
+      firstName: source.firstName ?? '',
+      lastName: source.lastName ?? '',
+    }
+  }
+  return splitFullName(source?.fullName)
 }
 
 export function getOperatorBarangayName(

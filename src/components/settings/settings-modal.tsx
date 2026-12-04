@@ -5,6 +5,7 @@ import { useUser } from '@clerk/react'
 import { toast } from 'sonner'
 import { useAuthContext } from '@/context/auth-context'
 import { updateProfileSchema, type UpdateProfileInput } from '@/types/auth'
+import { resolveNameParts } from '@/types/operator'
 import { PasswordChecklist } from '@/components/auth/password-checklist'
 import { extractClerkErrorMessage, isPasswordValid } from '@/lib/password-reset'
 import { useDialogFocus } from '@/hooks/use-dialog-focus'
@@ -29,9 +30,13 @@ function AccountSettingsModalContent({ onClose }: { onClose: () => void }) {
   const verifiedEmail = user?.email || clerkUser?.primaryEmailAddress?.emailAddress || ''
   const emailAddress = verifiedEmail || 'No email on file'
 
-  const nameParts = displayName.split(' ')
-  const defaultFirstName = nameParts[0] || ''
-  const defaultLastName = nameParts.slice(1).join(' ') || ''
+  const initialName = resolveNameParts({
+    firstName: user?.firstName ?? clerkUser?.firstName,
+    lastName: user?.lastName ?? clerkUser?.lastName,
+    fullName: displayName === 'Administrator' ? null : displayName,
+  })
+  const defaultFirstName = initialName.firstName
+  const defaultLastName = initialName.lastName
 
   const [view, setView] = useState<ModalView>('profile')
   const [firstName, setFirstName] = useState(defaultFirstName)
