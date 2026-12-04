@@ -1,7 +1,9 @@
 import { api } from './client'
+import { operatorApi } from './operator.api'
 import { isDateInRange } from '@/lib/date-range'
 import { createLogger } from '@/lib/logger'
 import { paginateList } from '@/lib/utils'
+import { getOperatorName, type OperatorAccount } from '@/types/operator'
 import {
   type CompostBatch,
   type BatchTemperatureReading,
@@ -11,10 +13,39 @@ import {
   compostBatchSchema,
   batchTemperatureReadingSchema,
   getBatchPhase,
+  getBatchDirectStartedBy,
   formatBatchDate,
 } from '@/types/batch'
 
 const logger = createLogger('BatchApi')
+
+function hasEmbeddedOperatorName(batch: CompostBatch): boolean {
+  return Boolean(getBatchDirectStartedBy(batch))
+}
+
+export function applyOperatorNamesToBatches(
+  batches: CompostBatch[],
+  operators: OperatorAccount[]
+): CompostBatch[] {
+  if (operators.length === 0) return batches
+  const operatorById = new Map(operators.map((op) => [op.id, getOperatorName(op)]))
+
+  return batches.map((batch) => {
+    if (hasEmbeddedOperatorName(batch) || !batch.userId) return batch
+    const name = operatorById.get(batch.userId)
+    return name ? { ...batch, startedBy: name } : batch
+  })
+}
+
+async function listOperatorsSafely(): Promise<OperatorAccount[]> {
+  try {
+    const raw = await operatorApi.list()
+    return Array.isArray(raw) ? raw : []
+  } catch (err) {
+    logger.warn('Failed to fetch operators for batch name lookup:', err)
+    return []
+  }
+}
 
 export const batchApi = {
   list: async (): Promise<CompostBatch[]> => {
@@ -38,17 +69,24 @@ export async function fetchBatches(
     pageSize = 10,
   } = params
 
-  const allBatches = await batchApi.list()
+  const rawBatches = await batchApi.list()
+  const needsOperatorLookup = rawBatches.some(
+    (batch) => !hasEmbeddedOperatorName(batch) && Boolean(batch.userId)
+  )
+  const operators = needsOperatorLookup ? await listOperatorsSafely() : []
+  const allBatches = applyOperatorNamesToBatches(rawBatches, operators)
 
   const filtered = allBatches.filter((batch) => {
     const phase = getBatchPhase(batch)
     const startedOn = formatBatchDate(batch.startDate)
+    const query = search.toLowerCase()
     const matchesSearch =
       !search ||
-      batch.batchCode.toLowerCase().includes(search.toLowerCase()) ||
-      (batch.machineName && batch.machineName.toLowerCase().includes(search.toLowerCase())) ||
-      batch.status.toLowerCase().includes(search.toLowerCase()) ||
-      phase.toLowerCase().includes(search.toLowerCase())
+      batch.id.toLowerCase().includes(query) ||
+      (batch.machineName && batch.machineName.toLowerCase().includes(query)) ||
+      batch.status.toLowerCase().includes(query) ||
+      phase.toLowerCase().includes(query) ||
+      `${batch.totalWeight} kg`.toLowerCase().includes(query)
 
     const matchesStatus =
       status === 'all' ||
@@ -73,7 +111,7 @@ export async function fetchBatchStats(): Promise<BatchStatsData> {
 
   const totalProducedKg = allBatches
     .filter((b) => b.completionDate != null || b.status?.toLowerCase() === 'completed')
-    .reduce((sum, b) => sum + (b.finalWeight ?? b.totalWeight ?? 0), 0)
+    .reduce((sum, b) => sum + (b.finalWeight ?? 0), 0)
 
   return {
     allTimeTotalProduced: `${Math.round(totalProducedKg)} kg`,
@@ -88,10 +126,20 @@ export async function fetchBatchTemperature(
 ): Promise<BatchTemperatureReading[]> {
   try {
     const raw = await api.get<unknown>(
-      `/batches/${encodeURIComponent(batchId)}/temperature`
+      `/batches/${encodeURIComponent(batchId)}/readings?limit=1000`
     )
-    if (Array.isArray(raw)) {
-      return batchTemperatureReadingSchema.array().catch([]).parse(raw)
+    const readingsPayload =
+      raw &&
+      typeof raw === 'object' &&
+      'readings' in raw &&
+      Array.isArray((raw as { readings?: unknown }).readings)
+        ? (raw as { readings: unknown[] }).readings
+        : Array.isArray(raw)
+          ? raw
+          : null
+
+    if (readingsPayload) {
+      return batchTemperatureReadingSchema.array().catch([]).parse(readingsPayload)
     }
     return []
   } catch (err) {

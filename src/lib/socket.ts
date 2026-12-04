@@ -1,5 +1,6 @@
 import { io, Socket } from 'socket.io-client'
 import { API_BASE_URL } from '@/api/client'
+import { getAuthToken } from './auth-token'
 import { createLogger } from './logger'
 
 const logger = createLogger('SocketClient')
@@ -18,13 +19,19 @@ export function getSocket(token?: string | null): Socket {
 
     socketInstance = io(url, {
       transports: ['websocket', 'polling'],
-      autoConnect: true,
+      autoConnect: false,
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
       timeout: 10000,
-      auth: token ? { token } : undefined,
+      auth: token
+        ? { token }
+        : (cb) => {
+            void getAuthToken()
+              .then((activeToken) => cb(activeToken ? { token: activeToken } : {}))
+              .catch(() => cb({}))
+          },
     })
 
     socketInstance.on('connect', () => {

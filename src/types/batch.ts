@@ -11,6 +11,8 @@ export const batchFeedstockSchema = z.object({
 export type BatchFeedstock = z.infer<typeof batchFeedstockSchema>
 
 export const compostingPhaseSchema = z.object({
+  id: z.string().optional(),
+  batchId: z.string().optional(),
   phaseName: z.string(),
   status: z.string().optional(),
   timestamp: z.string().optional(),
@@ -20,23 +22,35 @@ export type CompostingPhase = z.infer<typeof compostingPhaseSchema>
 export const batchTemperatureReadingSchema = z.object({
   day: z.number().optional(),
   timestamp: z.string().optional(),
-  temperature: z.number().optional(),
-  temp: z.number().optional(),
+  recordedAt: z.string().optional(),
+  temperature: z.number().nullable().optional(),
+  temp: z.number().nullable().optional(),
 })
 export type BatchTemperatureReading = z.infer<typeof batchTemperatureReadingSchema>
 
+
+export const batchUserSchema = z.object({
+  id: z.string().optional(),
+  fullName: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+})
+export type BatchUser = z.infer<typeof batchUserSchema>
 
 export const compostBatchSchema = z.object({
   id: z.string(),
   machineId: z.string(),
   userId: z.string().optional(),
-  batchCode: z.string(),
   status: z.string().default('active'),
   startDate: z.string(),
   completionDate: z.string().nullable().optional(),
   totalWeight: z.number().nonnegative(),
   finalWeight: z.number().nonnegative().nullable().optional(),
   machineName: z.string().optional(),
+  startedBy: z.string().nullable().optional(),
+  operatorName: z.string().nullable().optional(),
+  userName: z.string().nullable().optional(),
+  user: batchUserSchema.nullable().optional(),
+  operator: batchUserSchema.nullable().optional(),
   feedstocks: z.array(batchFeedstockSchema).optional().default([]),
   compostingPhases: z.array(compostingPhaseSchema).optional().default([]),
   temperatureLogs: z.array(batchTemperatureReadingSchema).optional().default([]),
@@ -84,4 +98,27 @@ export function getDaysComposting(batch: CompostBatch): number {
 
 export function formatBatchDate(dateStr: string): string {
   return formatDate(dateStr, 'Unknown date', 'Unknown date')
+}
+
+export function getBatchDirectStartedBy(
+  batch: Pick<CompostBatch, 'startedBy' | 'operatorName' | 'userName' | 'user' | 'operator'>
+): string | null {
+  const directName =
+    batch.startedBy?.trim() ||
+    batch.operatorName?.trim() ||
+    batch.userName?.trim() ||
+    batch.user?.fullName?.trim() ||
+    batch.operator?.fullName?.trim()
+  if (directName) return directName
+
+  const email = batch.user?.email || batch.operator?.email
+  if (email) return email.split('@')[0]
+
+  return null
+}
+
+export function getBatchStartedBy(
+  batch: Pick<CompostBatch, 'startedBy' | 'operatorName' | 'userName' | 'user' | 'operator'>
+): string {
+  return getBatchDirectStartedBy(batch) || '—'
 }

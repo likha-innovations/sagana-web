@@ -55,12 +55,19 @@ function extractTemperaturePoints(
       if (tempVal === null) continue
 
       let dayVal = i
+      const rawTimestamp =
+        typeof obj.recordedAt === 'string'
+          ? obj.recordedAt
+          : typeof obj.timestamp === 'string'
+            ? obj.timestamp
+            : null
+
       if (typeof obj.day === 'number') {
         dayVal = obj.day
-      } else if (typeof obj.timestamp === 'string' && !isNaN(startMs)) {
-        const tMs = new Date(obj.timestamp).getTime()
+      } else if (rawTimestamp && !isNaN(startMs)) {
+        const tMs = new Date(rawTimestamp).getTime()
         if (!isNaN(tMs)) {
-          dayVal = Math.max(0, Math.round((tMs - startMs) / (1000 * 60 * 60 * 24)))
+          dayVal = Math.max(0, (tMs - startMs) / (1000 * 60 * 60 * 24))
         }
       }
 
@@ -76,7 +83,7 @@ export function CompostBatchInfoModal({
   batch,
   onClose,
 }: CompostBatchInfoModalProps) {
-  const { data: remoteReadings } = useBatchTemperature(batch?.id)
+  const { data: remoteReadings } = useBatchTemperature(isOpen ? batch?.id : undefined)
 
   const days = useMemo(() => {
     if (!batch) return 22
@@ -200,7 +207,7 @@ export function CompostBatchInfoModal({
                 Batch ID
               </label>
               <div className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-[#F5F5F3] px-4 sm:px-5 flex items-center text-xs text-text-email">
-                {batch.batchCode}
+                {batch.id}
               </div>
             </div>
             <div>

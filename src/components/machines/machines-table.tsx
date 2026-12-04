@@ -1,6 +1,5 @@
 import { Skeleton } from '@/ui/skeleton'
 import {
-  getMachineCode,
   getMachineCurrentBatch,
   getMachineRegisteredBy,
   isMachineOnline,
@@ -17,6 +16,15 @@ interface MachinesTableProps {
   onView?: (machine: Machine) => void
 }
 
+const MACHINE_COLUMNS = [
+  { label: 'Machine ID', widthClass: 'w-[13%]' },
+  { label: 'Machine Name', widthClass: 'w-[24%]' },
+  { label: 'Registered by', widthClass: 'w-[17%]' },
+  { label: 'Connection status', widthClass: 'w-[16%]' },
+  { label: 'Current batch', widthClass: 'w-[16%]' },
+  { label: 'Date registered', widthClass: 'w-[14%]' },
+] as const
+
 export function MachinesTable({
   machines,
   isLoading = false,
@@ -25,6 +33,22 @@ export function MachinesTable({
   onClearFilters,
   onView,
 }: MachinesTableProps) {
+  const tableHeader = (
+    <thead>
+      <tr className="border-b border-border text-xs font-semibold text-foreground">
+        {MACHINE_COLUMNS.map((col, idx) => (
+          <th
+            key={col.label}
+            scope="col"
+            className={`${col.widthClass} whitespace-nowrap pb-3 ${idx < MACHINE_COLUMNS.length - 1 ? 'pr-3' : ''} font-semibold`}
+          >
+            {col.label}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  )
+
   if (isLoading) {
     return (
       <>
@@ -38,29 +62,18 @@ export function MachinesTable({
             </div>
           ))}
         </div>
-        <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
-          <table className="w-full min-w-[880px] table-fixed border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border text-xs font-semibold text-foreground">
-                <th scope="col" className="w-[10%] pb-3 font-semibold">Machine ID</th>
-                <th scope="col" className="w-[19%] pb-3 font-semibold">Machine Name</th>
-                <th scope="col" className="w-[18%] pb-3 font-semibold">Registered by</th>
-                <th scope="col" className="w-[12%] pb-3 font-semibold">Connection status</th>
-                <th scope="col" className="w-[25%] pb-3 font-semibold">Current batch</th>
-                <th scope="col" className="w-[11%] pb-3 font-semibold">Date registered</th>
-                <th scope="col" className="w-[5%] pb-3 text-right pr-10"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
+        <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
+          <table className="w-full min-w-220 table-fixed border-collapse text-left">
+            {tableHeader}
             <tbody className="divide-y divide-border">
               {Array.from({ length: 6 }).map((_, i) => (
-                <tr key={i} className="min-h-[58px]" role="status" aria-label="Loading row">
+                <tr key={i} className="min-h-14.5" role="status" aria-label="Loading row">
                   <td className="py-3"><Skeleton className="h-4 w-16 rounded" /></td>
                   <td className="py-3"><Skeleton className="h-4 w-28 rounded" /></td>
                   <td className="py-3"><div className="flex items-center gap-3"><Skeleton className="h-9 w-9 rounded-full" /><Skeleton className="h-4 w-24 rounded" /></div></td>
                   <td className="py-3"><Skeleton className="h-6 w-16 rounded-full" /></td>
                   <td className="py-3"><Skeleton className="h-4 w-32 rounded" /></td>
                   <td className="py-3"><Skeleton className="h-4 w-20 rounded" /></td>
-                  <td className="py-3 text-right pr-10"><Skeleton className="ml-auto h-4 w-10 rounded" /></td>
                 </tr>
               ))}
             </tbody>
@@ -101,7 +114,6 @@ export function MachinesTable({
       <div className="flex flex-col gap-3 sm:hidden">
         {machines.map((machine) => {
           const isOnline = isMachineOnline(machine)
-          const code = getMachineCode(machine)
           const registeredBy = getMachineRegisteredBy(machine)
           const currentBatch = getMachineCurrentBatch(machine)
           const dateRegistered = formatDate(machine.createdAt)
@@ -115,7 +127,7 @@ export function MachinesTable({
               <div className="flex items-center justify-between mb-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground truncate">{machine.name}</p>
-                  <p className="text-xs text-text-email">{code}</p>
+                  <p className="text-xs text-text-email">{machine.id}</p>
                 </div>
                 <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${isOnline ? 'bg-[#E4F4D6] text-[#3D7826]' : 'bg-[#FFEAEB] text-[#D92D20]'}`}>
                   {isOnline ? 'Online' : 'Offline'}
@@ -124,11 +136,13 @@ export function MachinesTable({
               <div className="flex flex-col gap-1.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Registered by</span>
-                  <span className="text-foreground truncate ml-4 text-right">{registeredBy}</span>
+                  <span className={`truncate ml-4 text-right ${registeredBy === '—' ? 'text-text-email' : 'text-foreground'}`}>
+                    {registeredBy}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Current batch</span>
-                  <span className="text-foreground truncate ml-4 text-right">{currentBatch?.code || '—'}</span>
+                  <span className="text-foreground truncate ml-4 text-right">{currentBatch?.stage || '—'}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Date registered</span>
@@ -140,36 +154,30 @@ export function MachinesTable({
         })}
       </div>
 
-      <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
-        <table className="w-full min-w-[880px] table-fixed border-collapse text-left">
-          <thead>
-            <tr className="border-b border-border text-xs font-semibold text-foreground">
-              <th scope="col" className="w-[10%] pb-3 font-semibold">Machine ID</th>
-              <th scope="col" className="w-[19%] pb-3 font-semibold">Machine Name</th>
-              <th scope="col" className="w-[18%] pb-3 font-semibold">Registered by</th>
-              <th scope="col" className="w-[12%] pb-3 font-semibold">Connection status</th>
-              <th scope="col" className="w-[25%] pb-3 font-semibold">Current batch</th>
-              <th scope="col" className="w-[11%] pb-3 font-semibold">Date registered</th>
-              <th scope="col" className="w-[5%] pb-3 text-right pr-10"><span className="sr-only">Actions</span></th>
-            </tr>
-          </thead>
+      <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
+        <table className="w-full min-w-220 table-fixed border-collapse text-left">
+          {tableHeader}
           <tbody className="divide-y divide-border">
             {machines.map((machine) => {
               const isOnline = isMachineOnline(machine)
-              const code = getMachineCode(machine)
               const registeredBy = getMachineRegisteredBy(machine)
-              const registeredInitials = getInitials(registeredBy, 'OP')
+              const hasRegisteredBy = registeredBy !== '—'
+              const registeredInitials = hasRegisteredBy ? getInitials(registeredBy, 'OP') : ''
               const currentBatch = getMachineCurrentBatch(machine)
               const dateRegistered = formatDate(machine.createdAt)
               return (
-                <tr key={machine.id} onClick={() => onView?.(machine)} className="min-h-[58px] transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
-                  <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{code}</span></td>
-                  <td className="py-3 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{machine.name}</span></td>
+                <tr key={machine.id} onClick={() => onView?.(machine)} className="min-h-14.5 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
+                  <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{machine.id}</span></td>
+                  <td className="py-3 pr-3"><span className="block truncate text-xs font-normal leading-[140%] text-foreground">{machine.name}</span></td>
                   <td className="py-3 pr-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-normal leading-none text-brand-700">{registeredInitials}</div>
-                      <span className="truncate text-xs font-normal leading-[140%] text-foreground">{registeredBy}</span>
-                    </div>
+                    {hasRegisteredBy ? (
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-normal leading-none text-brand-700">{registeredInitials}</div>
+                        <span className="truncate text-xs font-normal leading-[140%] text-foreground">{registeredBy}</span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-text-email">—</span>
+                    )}
                   </td>
                   <td className="py-3 pr-3">
                     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${isOnline ? 'bg-[#E4F4D6] text-[#3D7826]' : 'bg-[#FFEAEB] text-[#D92D20]'}`}>
@@ -178,18 +186,12 @@ export function MachinesTable({
                   </td>
                   <td className="py-3 pr-3">
                     {currentBatch ? (
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-normal leading-[1.3] text-foreground break-words">{currentBatch.code}</span>
-                        <span className="text-xs font-normal leading-[1.3] text-text-email">{currentBatch.stage}</span>
-                      </div>
+                      <span className="text-xs font-normal leading-[140%] text-foreground">{currentBatch.stage}</span>
                     ) : (
                       <span className="text-xs text-text-email">—</span>
                     )}
                   </td>
-                  <td className="py-3 pr-3 text-xs font-normal text-foreground">{dateRegistered}</td>
-                  <td className="py-3 text-right pr-10" onClick={(e) => e.stopPropagation()}>
-                    <button type="button" onClick={() => onView?.(machine)} className="inline-block text-xs font-bold leading-none text-primary hover:underline cursor-pointer">View</button>
-                  </td>
+                  <td className="py-3 text-xs font-normal text-foreground">{dateRegistered}</td>
                 </tr>
               )
             })}

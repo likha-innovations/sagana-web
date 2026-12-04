@@ -161,8 +161,8 @@ export function MachinesPage() {
           search={searchParam}
           onSearchChange={(val) => updateParams({ search: val, page: 1 })}
           searchId="machine-search"
-          searchLabel="Search machine"
-          searchPlaceholder="Search a name or an email address.."
+          searchLabel="Search machine name, ID, operator, or user ID"
+          searchPlaceholder="Search machine name, ID, operator, or user ID.."
           status={statusParam}
           onStatusChange={(val) => updateParams({ status: val, page: 1 })}
           statusOptions={MACHINE_STATUS_OPTIONS}

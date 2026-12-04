@@ -7,6 +7,7 @@ import {
   PASSWORD_RULES,
   applyOtpChange,
   extractClerkErrorMessage,
+  isClerkIdentifierNotFoundError,
   isClerkSessionExistsError,
   isPasswordValid,
 } from '@/lib/password-reset'
@@ -72,6 +73,18 @@ describe('Password Reset Validation & Helpers', () => {
         focusIndex: null,
       })
     })
+
+    it('rejects emoji and keycap emoji sequences', () => {
+      const empty = ['', '', '', '', '', '']
+      expect(applyOtpChange(empty, 0, '🔥')).toEqual({
+        nextOtp: empty,
+        focusIndex: null,
+      })
+      expect(applyOtpChange(empty, 0, '1️⃣')).toEqual({
+        nextOtp: empty,
+        focusIndex: null,
+      })
+    })
   })
 
   describe('extractClerkErrorMessage', () => {
@@ -100,6 +113,26 @@ describe('Password Reset Validation & Helpers', () => {
       expect(isClerkSessionExistsError({ errors: [{ code: 'form_password_incorrect' }] })).toBe(
         false
       )
+    })
+  })
+
+  describe('isClerkIdentifierNotFoundError', () => {
+    it('detects unregistered Clerk identifier errors by code or message', () => {
+      expect(
+        isClerkIdentifierNotFoundError({ errors: [{ code: 'form_identifier_not_found' }] })
+      ).toBe(true)
+      expect(isClerkIdentifierNotFoundError({ errors: [{ code: 'identifier_not_found' }] })).toBe(
+        true
+      )
+      expect(isClerkIdentifierNotFoundError(new Error("Couldn't find your account."))).toBe(true)
+      expect(isClerkIdentifierNotFoundError(new Error('Couldn’t find your account.'))).toBe(true)
+      expect(
+        isClerkIdentifierNotFoundError(new Error('Unable to find account with this email address'))
+      ).toBe(true)
+      expect(
+        isClerkIdentifierNotFoundError({ errors: [{ code: 'form_password_incorrect' }] })
+      ).toBe(false)
+      expect(isClerkIdentifierNotFoundError(new Error('Too many requests'))).toBe(false)
     })
   })
 })

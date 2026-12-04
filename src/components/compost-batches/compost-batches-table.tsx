@@ -3,6 +3,7 @@ import {
   type CompostBatch,
   type BatchPhase,
   getBatchPhase,
+  getBatchStartedBy,
   getDaysComposting,
   formatBatchDate,
 } from '@/types/batch'
@@ -30,6 +31,16 @@ function getStatusBadgeClasses(status: BatchPhase) {
   }
 }
 
+const BATCH_COLUMNS = [
+  { label: 'Batch ID', widthClass: 'w-[14%]' },
+  { label: 'Started by', widthClass: 'w-[13%]' },
+  { label: 'Machine', widthClass: 'w-[22%]' },
+  { label: 'Status', widthClass: 'w-[13%]' },
+  { label: 'Feedstock weight', widthClass: 'w-[14%]' },
+  { label: 'Started on', widthClass: 'w-[12%]' },
+  { label: 'Days composting', widthClass: 'w-[12%]' },
+] as const
+
 export function CompostBatchesTable({
   batches,
   isLoading = false,
@@ -38,6 +49,22 @@ export function CompostBatchesTable({
   onClearFilters,
   onView,
 }: CompostBatchesTableProps) {
+  const tableHeader = (
+    <thead>
+      <tr className="border-b border-border text-xs font-semibold text-foreground">
+        {BATCH_COLUMNS.map((col, idx) => (
+          <th
+            key={col.label}
+            scope="col"
+            className={`${col.widthClass} whitespace-nowrap pb-3 ${idx < BATCH_COLUMNS.length - 1 ? 'pr-3' : ''} font-semibold`}
+          >
+            {col.label}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  )
+
   if (isLoading) {
     return (
       <>
@@ -52,19 +79,8 @@ export function CompostBatchesTable({
           ))}
         </div>
         <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
-          <table className="w-full min-w-200 table-fixed border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border text-xs font-semibold text-foreground">
-                <th scope="col" className="w-[18%] pb-3 font-semibold">Batch ID</th>
-                <th scope="col" className="w-[12%] pb-3 font-semibold">Started by</th>
-                <th scope="col" className="w-[18%] pb-3 font-semibold">Machine</th>
-                <th scope="col" className="w-[12%] pb-3 font-semibold">Status</th>
-                <th scope="col" className="w-[14%] pb-3 font-semibold">Feedstock weight</th>
-                <th scope="col" className="w-[12%] pb-3 font-semibold">Started on</th>
-                <th scope="col" className="w-[9%] pb-3 font-semibold">Days composting</th>
-                <th scope="col" className="w-[5%] pb-3 text-right pr-10"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
+          <table className="w-full min-w-220 table-fixed border-collapse text-left">
+            {tableHeader}
             <tbody className="divide-y divide-border">
               {Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i} className="h-13.5" role="status" aria-label="Loading row">
@@ -75,7 +91,6 @@ export function CompostBatchesTable({
                   <td className="py-2.5"><Skeleton className="h-4 w-16 rounded" /></td>
                   <td className="py-2.5"><Skeleton className="h-4 w-20 rounded" /></td>
                   <td className="py-2.5"><Skeleton className="h-4 w-8 rounded" /></td>
-                  <td className="py-2.5 text-right pr-10"><Skeleton className="ml-auto h-4 w-10 rounded" /></td>
                 </tr>
               ))}
             </tbody>
@@ -118,6 +133,7 @@ export function CompostBatchesTable({
           const phase = getBatchPhase(batch)
           const days = getDaysComposting(batch)
           const startedOn = formatBatchDate(batch.startDate)
+          const startedBy = getBatchStartedBy(batch)
 
           return (
             <button
@@ -127,12 +143,18 @@ export function CompostBatchesTable({
               className="w-full text-left rounded-2xl border border-border bg-white p-4 active:bg-[#F2F1EB] transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-semibold text-foreground truncate mr-3">{batch.batchCode}</p>
+                <p className="text-sm font-semibold text-foreground truncate mr-3">{batch.id}</p>
                 <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${getStatusBadgeClasses(phase)}`}>
                   {phase}
                 </span>
               </div>
               <div className="flex flex-col gap-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-text-email">Started by</span>
+                  <span className={`truncate ml-4 text-right ${startedBy === '—' ? 'text-text-email' : 'text-foreground'}`}>
+                    {startedBy}
+                  </span>
+                </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Machine</span>
                   <span className="text-foreground truncate ml-4 text-right">{batch.machineName || 'Unknown Machine'}</span>
@@ -156,39 +178,26 @@ export function CompostBatchesTable({
       </div>
 
       <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
-        <table className="w-full min-w-200 table-fixed border-collapse text-left">
-          <thead>
-            <tr className="border-b border-border text-xs font-semibold text-foreground">
-              <th scope="col" className="w-[18%] pb-3 font-semibold">Batch ID</th>
-              <th scope="col" className="w-[12%] pb-3 font-semibold">Started by</th>
-              <th scope="col" className="w-[18%] pb-3 font-semibold">Machine</th>
-              <th scope="col" className="w-[12%] pb-3 font-semibold">Status</th>
-              <th scope="col" className="w-[14%] pb-3 font-semibold">Feedstock weight</th>
-              <th scope="col" className="w-[12%] pb-3 font-semibold">Started on</th>
-              <th scope="col" className="w-[9%] pb-3 font-semibold">Days composting</th>
-              <th scope="col" className="w-[5%] pb-3 text-right pr-10"><span className="sr-only">Actions</span></th>
-            </tr>
-          </thead>
+        <table className="w-full min-w-220 table-fixed border-collapse text-left">
+          {tableHeader}
           <tbody className="divide-y divide-border">
             {batches.map((batch) => {
               const phase = getBatchPhase(batch)
               const days = getDaysComposting(batch)
               const startedOn = formatBatchDate(batch.startDate)
+              const startedBy = getBatchStartedBy(batch)
 
               return (
-                <tr key={batch.id} onClick={() => onView?.(batch)} className="h-13.5 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
-                  <td className="py-2 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{batch.batchCode}</span></td>
-                  <td className="py-2 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">Operator</span></td>
-                  <td className="py-2 pr-3"><span className="text-xs font-normal leading-[140%] text-foreground">{batch.machineName || 'Unknown Machine'}</span></td>
-                  <td className="py-2 pr-3">
+                <tr key={batch.id} onClick={() => onView?.(batch)} className="min-h-14.5 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
+                  <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{batch.id}</span></td>
+                  <td className="py-3 pr-3"><span className={`block truncate text-xs font-normal leading-[140%] ${startedBy === '—' ? 'text-text-email' : 'text-foreground'}`}>{startedBy}</span></td>
+                  <td className="py-3 pr-3"><span className="block truncate text-xs font-normal leading-[140%] text-foreground">{batch.machineName || 'Unknown Machine'}</span></td>
+                  <td className="py-3 pr-3">
                     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${getStatusBadgeClasses(phase)}`}>{phase}</span>
                   </td>
-                  <td className="py-2 pr-3 text-xs font-normal text-foreground">{batch.totalWeight} kg</td>
-                  <td className="py-2 pr-3 text-xs font-normal text-foreground">{startedOn}</td>
-                  <td className="py-2 pr-3 text-xs font-normal text-foreground">{days}</td>
-                  <td className="py-2 text-right pr-10" onClick={(e) => e.stopPropagation()}>
-                    <button type="button" onClick={() => onView?.(batch)} className="inline-block text-xs font-bold leading-none text-primary hover:underline cursor-pointer">View</button>
-                  </td>
+                  <td className="py-3 pr-3 text-xs font-normal text-foreground">{batch.totalWeight} kg</td>
+                  <td className="py-3 pr-3 text-xs font-normal text-foreground">{startedOn}</td>
+                  <td className="py-3 text-xs font-normal text-foreground">{days}</td>
                 </tr>
               )
             })}

@@ -9,15 +9,19 @@ interface OperatorStatsProps {
   barangayCode?: string
   barangayName?: string
   isLoading?: boolean
+  onRotateCode?: () => Promise<boolean>
+  isRotatingCode?: boolean
 }
 
 export function OperatorStats({
   total,
   active,
   inactive,
-  barangayCode = '67SHVY',
-  barangayName = 'Barangay 176-E',
+  barangayCode = '',
+  barangayName = 'Assigned Barangay',
   isLoading = false,
+  onRotateCode,
+  isRotatingCode = false,
 }: OperatorStatsProps) {
   return (
     <StatsGrid
@@ -29,7 +33,15 @@ export function OperatorStats({
         { label: 'Active Accounts', value: active, icon: UserCheck },
         { label: 'Inactive Accounts', value: inactive, icon: UserX },
       ]}
-      trailingCard={<BarangayCodeCard code={barangayCode} name={barangayName} />}
+      trailingCard={
+        <BarangayCodeCard
+          code={barangayCode}
+          name={barangayName}
+          isLoading={isLoading}
+          onRotate={onRotateCode}
+          isRotating={isRotatingCode}
+        />
+      }
     />
   )
 }

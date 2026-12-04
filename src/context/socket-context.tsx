@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Socket } from 'socket.io-client'
 import { useQueryClient } from '@tanstack/react-query'
-import { connectSocket } from '@/lib/socket'
+import { connectSocket, disconnectSocket } from '@/lib/socket'
 import { useAuthContext } from './auth-context'
 import { createLogger } from '@/lib/logger'
 import { machineKeys } from '@/hooks/use-machines'
@@ -62,45 +62,24 @@ const SocketContext = createContext<SocketContextType>({
 
 export function SocketProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-  const { getToken } = useAuthContext()
+  const { isSignedIn, isLoaded } = useAuthContext()
+  const [socketState, setSocketState] = useState<Socket | null>(null)
   const [isConnected, setIsConnected] = useState(false)
   const [lastTelemetry, setLastTelemetry] = useState<TelemetryPayload | null>(null)
   const [lastStatus, setLastStatus] = useState<MachineStatusPayload | null>(null)
   const [lastUpdateTimestamp, setLastUpdateTimestamp] = useState<number>(0)
 
-
-  const getTokenRef = useRef(getToken)
-  getTokenRef.current = getToken
-
-  const socketRef = useRef<Socket | null>(null)
-
   useEffect(() => {
-    let isMounted = true
-
-
-    const socket = connectSocket()
-    socketRef.current = socket
-
-
-    if (socket.connected) {
-      setIsConnected(true)
-      logger.info('Socket already connected on mount')
+    if (!isLoaded || !isSignedIn) {
+      disconnectSocket()
+      return
     }
 
-
-    void getTokenRef.current().then((token) => {
-      if (!isMounted) return
-      if (token) {
-        socket.auth = { token }
-      }
-      if (!socket.connected) {
-        socket.connect()
-      }
-    })
+    let isMounted = true
+    const socket = connectSocket()
 
     let lastThrottle = 0
-    let throttleTimeout: NodeJS.Timeout | null = null
-
+    let throttleTimeout: ReturnType<typeof setTimeout> | null = null
 
     const notifyUpdate = () => {
       const now = Date.now()
@@ -130,6 +109,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     const handleConnect = () => {
       if (isMounted) {
+        setSocketState(socket)
         setIsConnected(true)
         logger.info(`WebSocket connected (id: ${socket.id})`)
         notifyUpdate()
@@ -150,7 +130,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     const handleTelemetry = (data: TelemetryPayload) => {
       if (isMounted) {
         setLastTelemetry(data)
-
         notifyUpdate()
       }
     }
@@ -163,18 +142,30 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    const handleDashboardUpdate = () => {
+    const handleRealtimeDomainUpdate = (eventName: string) => {
       if (isMounted) {
-        logger.info('📥 Received dashboard:update event → triggering data refresh')
+        logger.info(`📥 Received ${eventName} event → triggering data refresh`)
         notifyUpdate()
       }
     }
+
+    const handleMachineAdded = () => handleRealtimeDomainUpdate('machine_added')
+    const handleMachineUpdated = () => handleRealtimeDomainUpdate('machine_updated')
+    const handleMachineRemoved = () => handleRealtimeDomainUpdate('machine_removed')
+    const handleAutomationLog = () => handleRealtimeDomainUpdate('automation_log')
+    const handleNotification = () => handleRealtimeDomainUpdate('notification')
+    const handleDashboardUpdate = () => handleRealtimeDomainUpdate('dashboard:update')
 
     socket.on('connect', handleConnect)
     socket.on('disconnect', handleDisconnect)
     socket.on('connect_error', handleConnectError)
     socket.on('telemetry', handleTelemetry)
     socket.on('status', handleStatus)
+    socket.on('machine_added', handleMachineAdded)
+    socket.on('machine_updated', handleMachineUpdated)
+    socket.on('machine_removed', handleMachineRemoved)
+    socket.on('automation_log', handleAutomationLog)
+    socket.on('notification', handleNotification)
     socket.on('dashboard:update', handleDashboardUpdate)
 
     return () => {
@@ -185,15 +176,20 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       socket.off('connect_error', handleConnectError)
       socket.off('telemetry', handleTelemetry)
       socket.off('status', handleStatus)
+      socket.off('machine_added', handleMachineAdded)
+      socket.off('machine_updated', handleMachineUpdated)
+      socket.off('machine_removed', handleMachineRemoved)
+      socket.off('automation_log', handleAutomationLog)
+      socket.off('notification', handleNotification)
       socket.off('dashboard:update', handleDashboardUpdate)
     }
-  }, [])
+  }, [isLoaded, isSignedIn, queryClient])
 
   return (
     <SocketContext.Provider
       value={{
-        socket: socketRef.current,
-        isConnected,
+        socket: isSignedIn ? socketState : null,
+        isConnected: isSignedIn ? isConnected : false,
         lastTelemetry,
         lastStatus,
         lastUpdateTimestamp,

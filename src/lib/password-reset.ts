@@ -1,3 +1,5 @@
+import { stripEmoji } from './utils'
+
 export interface PasswordRule {
   id: 'length' | 'number' | 'symbol'
   label: string
@@ -31,7 +33,7 @@ export function applyOtpChange(
   index: number,
   rawValue: string
 ): { nextOtp: string[]; focusIndex: number | null } {
-  const digits = rawValue.replace(/\D/g, '')
+  const digits = stripEmoji(rawValue).replace(/\D/g, '')
   const nextOtp = [...otp]
 
   if (!digits) {
@@ -71,13 +73,25 @@ export function extractClerkErrorMessage(err: unknown, fallback: string): string
   )
 }
 
-export function isClerkSessionExistsError(err: unknown): boolean {
+function hasClerkErrorCode(err: unknown, codes: readonly string[]): boolean {
   const clerkErr = err as {
     errors?: Array<{ code?: string }>
   } | null
-  const hasSessionCode = clerkErr?.errors?.some(
-    (e) => e.code === 'session_exists' || e.code === 'identifier_already_signed_in'
-  )
-  if (hasSessionCode) return true
+  return Boolean(clerkErr?.errors?.some((e) => e.code && codes.includes(e.code)))
+}
+
+export function isClerkSessionExistsError(err: unknown): boolean {
+  if (hasClerkErrorCode(err, ['session_exists', 'identifier_already_signed_in'])) {
+    return true
+  }
   return /already signed in|session_exists/i.test(extractClerkErrorMessage(err, ''))
+}
+
+export function isClerkIdentifierNotFoundError(err: unknown): boolean {
+  if (hasClerkErrorCode(err, ['form_identifier_not_found', 'identifier_not_found'])) {
+    return true
+  }
+  return /couldn['’]?t find your account|no account found|account not found|unable to find account|identifier_not_found/i.test(
+    extractClerkErrorMessage(err, '')
+  )
 }

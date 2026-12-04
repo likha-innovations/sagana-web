@@ -4,7 +4,6 @@ import {
   type OperatorAccount,
 } from '@/types/operator'
 import {
-  getMachineCode,
   getMachineCurrentBatch,
   getMachineRegisteredBy,
   isMachineOnline,
@@ -48,7 +47,7 @@ export function exportOperatorsToSheets(accounts: OperatorAccount[]): void {
 
 export function exportBatchesToSheets(batches: CompostBatch[]): void {
   const headers = [
-    'Batch Code',
+    'Batch ID',
     'Machine',
     'Phase / Status',
     'Feedstock Weight (kg)',
@@ -58,7 +57,7 @@ export function exportBatchesToSheets(batches: CompostBatch[]): void {
   ]
 
   const rows = batches.map((b) => [
-    b.batchCode,
+    b.id,
     b.machineName || b.machineId || 'N/A',
     getBatchPhase(b),
     b.totalWeight,
@@ -72,7 +71,7 @@ export function exportBatchesToSheets(batches: CompostBatch[]): void {
 
 export function exportMachinesToSheets(machines: Machine[]): void {
   const headers = [
-    'Machine Code',
+    'Machine ID',
     'Machine Name',
     'Registered By',
     'Status',
@@ -84,11 +83,11 @@ export function exportMachinesToSheets(machines: Machine[]): void {
     const batch = getMachineCurrentBatch(m)
     const status = isMachineOnline(m) ? 'ONLINE' : 'OFFLINE'
     return [
-      getMachineCode(m),
+      m.id,
       m.name,
       getMachineRegisteredBy(m) ?? '—',
       status,
-      batch ? `${batch.code} (${batch.stage})` : 'Idle / None',
+      batch ? `${batch.id} (${batch.stage})` : 'Idle / None',
       formatDate(m.createdAt),
     ]
   })
@@ -98,8 +97,8 @@ export function exportMachinesToSheets(machines: Machine[]): void {
 
 export function exportDashboardToSheets(
   data: DashboardData,
-  barangay = 'Barangay 176-E',
-  dateRange = 'Current Month'
+  barangay = 'Assigned Barangay',
+  dateRange = 'All Time'
 ): void {
   const { kpis, recentBatches } = data
 
@@ -107,7 +106,7 @@ export function exportDashboardToSheets(
     'Section',
     'Barangay',
     'Period',
-    'Metric / Batch Code',
+    'Metric / Batch ID',
     'Value / Operator',
     'Unit / Machine',
     'Weight / Metric',

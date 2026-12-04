@@ -3,6 +3,7 @@ import {
   formatDate,
   getInitials,
   paginateList,
+  stripEmoji,
   toCanonicalBirthday,
 } from '@/lib/utils'
 
@@ -25,6 +26,19 @@ describe('Shared formatting and pagination utils', () => {
     expect(getInitials('Alex', 'OP')).toBe('A')
     expect(getInitials('', 'OP')).toBe('OP')
     expect(getInitials(null)).toBe('A')
+  })
+
+  it('strips emoji while preserving normal text', () => {
+    expect(stripEmoji('Hello 😀 world')).toBe('Hello  world')
+    expect(stripEmoji('abc🔥def')).toBe('abcdef')
+    expect(stripEmoji('👨‍👩‍👧‍👦👩🏽‍💻🏴󠁧󠁢󠁥󠁮󠁧󠁿')).toBe('')
+    expect(stripEmoji('🇵🇭')).toBe('')
+    expect(stripEmoji('1️⃣2️⃣#️⃣')).toBe('')
+    expect(stripEmoji('©️®️™️')).toBe('')
+    expect(stripEmoji('María José Ñoño 05/05/1995')).toBe('María José Ñoño 05/05/1995')
+    expect(stripEmoji('P@ssw0rd!#$%^&*()')).toBe('P@ssw0rd!#$%^&*()')
+    expect(stripEmoji('foo©bar®baz™')).toBe('foo©bar®baz™')
+    expect(stripEmoji('')).toBe('')
   })
 
   it('paginates lists consistently', () => {

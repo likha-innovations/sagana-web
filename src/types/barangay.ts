@@ -9,3 +9,7 @@ export interface Barangay {
 export interface BarangayCodeResponse {
   code: string | null
 }
+
+export interface RotateBarangayCodeResponse {
+  code: string
+}
