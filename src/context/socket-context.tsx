@@ -62,7 +62,7 @@ const SocketContext = createContext<SocketContextType>({
 
 export function SocketProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-  const { isSignedIn, isLoaded } = useAuthContext()
+  const { isSignedIn, isLoaded, isPendingPasswordChange } = useAuthContext()
   const [socketState, setSocketState] = useState<Socket | null>(null)
   const [isConnected, setIsConnected] = useState(false)
   const [lastTelemetry, setLastTelemetry] = useState<TelemetryPayload | null>(null)
@@ -70,7 +70,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [lastUpdateTimestamp, setLastUpdateTimestamp] = useState<number>(0)
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) {
+    if (!isLoaded || !isSignedIn || isPendingPasswordChange) {
       disconnectSocket()
       return
     }
@@ -183,7 +183,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       socket.off('notification', handleNotification)
       socket.off('dashboard:update', handleDashboardUpdate)
     }
-  }, [isLoaded, isSignedIn, queryClient])
+  }, [isLoaded, isSignedIn, isPendingPasswordChange, queryClient])
 
   return (
     <SocketContext.Provider

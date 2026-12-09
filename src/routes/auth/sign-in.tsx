@@ -57,9 +57,13 @@ export function SignInPage() {
     setHasError(false)
 
     try {
-      await signIn(email.trim(), password, keepSignedIn)
-      toast.success('Signed in successfully.')
-      navigate('/admin')
+      const result = await signIn(email.trim(), password, keepSignedIn)
+      if (result.requiresPasswordChange) {
+        toast.info('Please set a new password to unlock your admin dashboard.')
+      } else {
+        toast.success('Signed in successfully.')
+      }
+      navigate('/admin', { replace: true })
     } catch (err: unknown) {
       logger.warn('Sign-in failed:', err)
 

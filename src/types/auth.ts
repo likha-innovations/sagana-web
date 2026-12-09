@@ -80,3 +80,10 @@ export const resetPasswordConfirmSchema = z.object({
 })
 
 export type ResetPasswordConfirmInput = z.infer<typeof resetPasswordConfirmSchema>
+
+export const changeAdminPasswordSchema = z.object({
+  currentPassword: z.string().min(1).optional(),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters'),
+})
+
+export type ChangeAdminPasswordInput = z.infer<typeof changeAdminPasswordSchema>
