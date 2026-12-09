@@ -31,19 +31,25 @@ export type ResetPrepStatus = 'idle' | 'pending' | 'sent' | 'failed'
 interface AuthContextType {
   isSignedIn: boolean
   isLoaded: boolean
+  isPendingPasswordChange: boolean
   resetPrepStatus: ResetPrepStatus
   resetPrepError: string | null
   clearResetPrep: () => void
   user: User | null
   role: UserRole
   getToken: () => Promise<string | null>
-  signIn: (email: string, password: string, keepSignedIn?: boolean) => Promise<void>
+  signIn: (
+    email: string,
+    password: string,
+    keepSignedIn?: boolean
+  ) => Promise<{ requiresPasswordChange: boolean }>
   requestPasswordReset: (email: string) => Promise<void>
   preparePasswordReset: (email: string) => Promise<void>
   verifyPasswordResetCode: (code: string) => Promise<void>
   resetPassword: (newPassword: string, code?: string) => Promise<void>
   verifyCurrentPassword: (currentPassword: string) => Promise<void>
   updatePassword: (currentPassword: string, newPassword: string) => Promise<void>
+  changeAdminPassword: (newPassword: string, currentPassword?: string) => Promise<User>
   updateProfile: (data: UpdateProfileInput) => Promise<User>
   signOut: (options?: { skipRedirect?: boolean }) => Promise<void>
 }
@@ -155,6 +161,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clerkUser.fullName ||
       null
 
+    const status =
+      dbUser?.status ||
+      (typeof publicMeta.status === 'string' ? publicMeta.status : null) ||
+      'active'
+
     return {
       id: clerkUser.id,
       firstName,
@@ -167,11 +178,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       barangayId: dbUser?.barangayId ?? null,
       barangay: dbUser?.barangay ?? null,
       role,
-      status: 'active',
+      status,
     }
   }, [clerkUser, dbUser])
 
   const role: UserRole = user?.role || 'operator'
+  const isPendingPasswordChange = Boolean(
+    isSignedIn && user?.role === 'admin' && user?.status === 'pending'
+  )
 
   const withCleanClerkSession = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T> => {
@@ -221,24 +235,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await setSignInActive({ session: attempt.createdSessionId })
 
           let verifiedRole: string | null = null
+          let verifiedStatus: string | null = null
 
           try {
             setAuthTokenGetter(getToken)
             const profile = await userApi.getProfile()
             if (profile) {
               setDbUser(profile)
+              setIsProfileFetched(true)
               verifiedRole = profile.role
+              verifiedStatus = profile.status
             }
           } catch (profileErr) {
             logger.warn('Failed to fetch DB user profile from /me during sign in', profileErr)
           }
 
-          if (!verifiedRole) {
+          if (!verifiedRole || !verifiedStatus) {
             const session = clerk.client?.sessions?.find((s) => s.id === attempt.createdSessionId)
             const sessionUser = session?.user || clerk.user
             const publicMeta = (sessionUser?.publicMetadata || {}) as Record<string, unknown>
             const unsafeMeta = (sessionUser?.unsafeMetadata || {}) as Record<string, unknown>
-            verifiedRole = (publicMeta.role || unsafeMeta.role) as string | null
+            if (!verifiedRole) {
+              verifiedRole = (publicMeta.role || unsafeMeta.role) as string | null
+            }
+            if (!verifiedStatus && typeof publicMeta.status === 'string') {
+              verifiedStatus = publicMeta.status
+            }
           }
 
           if (verifiedRole && verifiedRole !== 'admin') {
@@ -250,7 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             throw new Error('Incorrect credentials, try again')
           }
 
-          return
+          return { requiresPasswordChange: verifiedStatus === 'pending' }
         }
 
         logger.warn(`Sign in incomplete, status: ${attempt.status}`)
@@ -413,6 +435,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [clerkUser]
   )
 
+  const changeAdminPassword = useCallback(
+    async (newPassword: string, currentPassword?: string) => {
+      const updated = await userApi.changeAdminPassword({
+        newPassword,
+        ...(currentPassword ? { currentPassword } : {}),
+      })
+      setDbUser(updated)
+      setIsProfileFetched(true)
+      try {
+        await clerkUser?.reload()
+      } catch (reloadErr) {
+        logger.warn('Failed to reload Clerk user after password change', reloadErr)
+      }
+      return updated
+    },
+    [clerkUser]
+  )
+
   const updateProfile = useCallback(async (data: UpdateProfileInput) => {
     const updated = await userApi.updateProfile(data)
     setDbUser(updated)
@@ -473,6 +513,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       isSignedIn: !!isSignedIn,
       isLoaded,
+      isPendingPasswordChange,
       resetPrepStatus,
       resetPrepError,
       clearResetPrep,
@@ -486,12 +527,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resetPassword,
       verifyCurrentPassword,
       updatePassword,
+      changeAdminPassword,
       updateProfile,
       signOut,
     }),
     [
       isSignedIn,
       isLoaded,
+      isPendingPasswordChange,
       resetPrepStatus,
       resetPrepError,
       clearResetPrep,
@@ -505,6 +548,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resetPassword,
       verifyCurrentPassword,
       updatePassword,
+      changeAdminPassword,
       updateProfile,
       signOut,
     ]

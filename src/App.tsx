@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuthContext } from '@/context/auth-context'
 import { AppShell } from '@/layout/app-shell'
 import { CompostBatchesPage } from '@/components/compost-batches/compost-batches-page'
@@ -31,7 +31,8 @@ const fallbackRoutes = [
 ]
 
 function AuthGuard() {
-  const { isLoaded, isSignedIn } = useAuthContext()
+  const { isLoaded, isSignedIn, isPendingPasswordChange } = useAuthContext()
+  const location = useLocation()
 
   if (!isLoaded) {
     return (
@@ -43,6 +44,10 @@ function AuthGuard() {
 
   if (!isSignedIn) {
     return <Navigate to="/sign-in" replace />
+  }
+
+  if (isPendingPasswordChange && location.pathname !== '/admin') {
+    return <Navigate to="/admin" replace />
   }
 
   return (
