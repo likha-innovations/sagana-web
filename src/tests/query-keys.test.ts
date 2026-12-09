@@ -22,6 +22,12 @@ describe('Query Key Factories', () => {
       'list',
       { search: 'alpha' },
     ])
+    expect(machineKeys.readings('m-1', { limit: 500 })).toEqual([
+      'machines',
+      'readings',
+      'm-1',
+      { limit: 500 },
+    ])
   })
 
   it('generates consistent batch query keys', () => {

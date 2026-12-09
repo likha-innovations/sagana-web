@@ -1,4 +1,4 @@
-import { fetchMachines, fetchMachineStats } from '@/api/machine.api'
+import { fetchMachineReadings, fetchMachines, fetchMachineStats } from '@/api/machine.api'
 import {
   getMachineCurrentBatch,
   getMachineRegisteredBy,
@@ -265,6 +265,72 @@ describe('machine.api', () => {
       expect(stats.registered).toBe(2)
       expect(stats.online).toBe(1)
       expect(stats.offline).toBe(1)
+    })
+  })
+
+  describe('fetchMachineReadings', () => {
+    it('fetches and parses sensors, readings, and hasMore from /machines/:id/readings', async () => {
+      jest.mocked(api.get).mockResolvedValueOnce({
+        sensors: [
+          {
+            id: 'SN1',
+            machineId: 'M7K9P2X',
+            sensorType: 'temperature',
+            location: 'core',
+            unit: '°C',
+            status: 'active',
+          },
+        ],
+        readings: [
+          {
+            id: 'reading:1',
+            machineId: 'M7K9P2X',
+            batchId: 'CB1',
+            recordedAt: '2026-12-09T10:00:00.000Z',
+            temperature: 54.2,
+            moisture: 58.1,
+            oxygen: 15.4,
+            co2: 920,
+          },
+          {
+            id: 'reading:2',
+            machineId: 'M7K9P2X',
+            batchId: 'CB1',
+            recordedAt: '2026-12-09T09:45:00.000Z',
+            temperature: null,
+            moisture: 57.5,
+            oxygen: null,
+            co2: 890,
+          },
+        ],
+        hasMore: true,
+      })
+
+      const res = await fetchMachineReadings('M7K9P2X', {
+        startDate: '2026-12-08T10:00:00.000Z',
+        limit: 500,
+      })
+
+      expect(api.get).toHaveBeenCalledWith(
+        '/machines/M7K9P2X/readings?startDate=2026-12-08T10%3A00%3A00.000Z&limit=500'
+      )
+      expect(res.sensors).toHaveLength(1)
+      expect(res.readings).toHaveLength(2)
+      expect(res.readings[0].temperature).toBe(54.2)
+      expect(res.readings[1].temperature).toBeNull()
+      expect(res.hasMore).toBe(true)
+    })
+
+    it('defaults limit to 200 when no query options are passed', async () => {
+      jest.mocked(api.get).mockResolvedValueOnce({
+        sensors: [],
+        readings: [],
+        hasMore: false,
+      })
+
+      const res = await fetchMachineReadings('machine/1')
+      expect(api.get).toHaveBeenCalledWith('/machines/machine%2F1/readings?limit=200')
+      expect(res).toEqual({ sensors: [], readings: [], hasMore: false })
     })
   })
 })

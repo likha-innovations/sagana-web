@@ -8,6 +8,7 @@ import {
 import { useBatches } from '@/hooks/use-batches'
 import { useDialogFocus } from '@/hooks/use-dialog-focus'
 import { formatDate } from '@/lib/utils'
+import { MachineSensorsSection } from './machine-sensors-section'
 
 interface MachineInfoModalProps {
   isOpen: boolean
@@ -73,7 +74,7 @@ export function MachineInfoModal({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="relative w-full max-w-196.5 max-h-[90vh] overflow-y-auto rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
+        className="relative w-full max-w-290 max-h-[90vh] overflow-y-auto rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
       >
         <div className="flex items-center justify-between px-5 sm:px-8 py-5 border-b border-border">
           <h2 className="text-base font-bold text-foreground">
@@ -89,143 +90,151 @@ export function MachineInfoModal({
           </button>
         </div>
 
-        <div className="px-5 sm:px-8 pt-5 sm:pt-6 pb-6 sm:pb-8 space-y-4.5">
-          <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5 sm:mb-2">
-              Machine name
-            </label>
-            <div className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 sm:px-5 flex items-center text-xs text-foreground font-medium">
-              {machine.name}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 sm:gap-5">
+        <div className="px-5 sm:px-8 pt-5 sm:pt-6 pb-6 sm:pb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-stretch">
+          <div className="lg:col-span-5 lg:border-r lg:border-border lg:pr-7 flex flex-col gap-4">
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1.5 sm:mb-2">
-                Machine ID
+              <label className="block text-xs font-bold text-foreground mb-1.5">
+                Machine name
               </label>
-              <div className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-[#F5F5F3] px-4 sm:px-5 flex items-center text-xs text-text-email">
-                {machine.id}
+              <div className="h-11 w-full rounded-[14px] border border-border bg-transparent px-4 flex items-center text-xs text-foreground font-medium">
+                {machine.name}
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-foreground mb-1.5 sm:mb-2">
-                Registered by
-              </label>
-              <div className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-[#F5F5F3] px-4 sm:px-5 flex items-center text-xs text-text-email truncate">
-                {getMachineRegisteredBy(machine)}
-              </div>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:gap-5">
-            <div>
-              <label className="block text-xs font-bold text-foreground mb-1.5 sm:mb-2">
-                Date registered
-              </label>
-              <div className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-[#F5F5F3] px-4 sm:px-5 flex items-center text-xs text-text-email">
-                {formatDate(machine.createdAt)}
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-foreground mb-1.5 sm:mb-2">
-                Current batch
-              </label>
-              <div className="h-11 sm:h-13 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-[#F5F5F3] px-4 sm:px-5 flex items-center text-xs text-text-email">
-                {getMachineCurrentBatch(machine)?.stage || '—'}
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-foreground mb-2 sm:mb-2.5">
-              Compost batches
-            </label>
-
-            {machineBatches.length === 0 ? (
-              <p className="text-xs text-text-email py-4 text-center">No compost batches yet</p>
-            ) : (
-              <>
-                <div className="space-y-2.5 sm:hidden">
-                  {machineBatches.map((batch) => (
-                    <div
-                      key={batch.id}
-                      className="rounded-2xl border border-border bg-white p-4 space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-normal text-foreground">{batch.id}</span>
-                        {batch.status === 'In progress' ? (
-                          <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-brand-100 text-brand-700">
-                            In progress
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#E4F4D6] text-[#3D7826]">
-                            Completed
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-text-email">Date started</span>
-                        <span className="text-xs text-foreground">{batch.startDate}</span>
-                      </div>
-                    </div>
-                  ))}
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">
+                  Machine ID
+                </label>
+                <div className="h-11 w-full rounded-[14px] border border-border bg-[#F5F5F3] px-4 flex items-center text-xs text-text-email">
+                  {machine.id}
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">
+                  Registered by
+                </label>
+                <div className="h-11 w-full rounded-[14px] border border-border bg-[#F5F5F3] px-4 flex items-center text-xs text-text-email truncate">
+                  {getMachineRegisteredBy(machine)}
+                </div>
+              </div>
+            </div>
 
-                <div className="hidden sm:block rounded-[18px] border border-border overflow-hidden bg-transparent">
-                  <table className="w-full border-collapse text-left">
-                    <thead>
-                      <tr className="border-b border-border bg-transparent">
-                        <th
-                          scope="col"
-                          className="w-[35%] py-3.5 px-5 text-xs font-bold text-foreground"
-                        >
-                          Batch ID
-                        </th>
-                        <th
-                          scope="col"
-                          className="w-[40%] py-3.5 px-5 text-xs font-bold text-foreground"
-                        >
-                          Date started
-                        </th>
-                        <th
-                          scope="col"
-                          className="w-[25%] py-3.5 px-5 text-xs font-bold text-foreground"
-                        >
-                          Status
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {machineBatches.map((batch) => (
-                        <tr
-                          key={batch.id}
-                          className="h-12 transition-colors hover:bg-black/2"
-                        >
-                          <td className="py-2.5 px-5 text-xs font-normal text-foreground">
-                            {batch.id}
-                          </td>
-                          <td className="py-2.5 px-5 text-xs font-normal text-foreground">
-                            {batch.startDate}
-                          </td>
-                          <td className="py-2.5 px-5">
-                            {batch.status === 'In progress' ? (
-                              <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-brand-100 text-brand-700">
-                                In progress
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#E4F4D6] text-[#3D7826]">
-                                Completed
-                              </span>
-                            )}
-                          </td>
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">
+                  Date registered
+                </label>
+                <div className="h-11 w-full rounded-[14px] border border-border bg-[#F5F5F3] px-4 flex items-center text-xs text-text-email">
+                  {formatDate(machine.createdAt)}
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">
+                  Current batch
+                </label>
+                <div className="h-11 w-full rounded-[14px] border border-border bg-[#F5F5F3] px-4 flex items-center text-xs text-text-email">
+                  {getMachineCurrentBatch(machine)?.stage || '—'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 flex flex-col">
+              <label className="block text-xs font-bold text-foreground mb-2">
+                Compost batches
+              </label>
+
+              {machineBatches.length === 0 ? (
+                <div className="flex-1 min-h-40 rounded-[18px] border border-border bg-transparent flex items-center justify-center py-5 px-4 text-center">
+                  <p className="text-xs text-text-email">No compost batches yet</p>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 sm:hidden">
+                    {machineBatches.map((batch) => (
+                      <div
+                        key={batch.id}
+                        className="rounded-2xl border border-border bg-transparent p-4 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-normal text-foreground">{batch.id}</span>
+                          {batch.status === 'In progress' ? (
+                            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-brand-100 text-brand-700">
+                              In progress
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#E4F4D6] text-[#3D7826]">
+                              Completed
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-text-email">Date started</span>
+                          <span className="text-xs text-foreground">{batch.startDate}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="hidden sm:flex sm:flex-col flex-1 min-h-56 max-h-74 rounded-[18px] border border-border overflow-y-auto bg-transparent">
+                    <table className="w-full border-collapse text-left">
+                      <thead className="sticky top-0 z-10 bg-[#F8F7F2]">
+                        <tr className="border-b border-border bg-transparent">
+                          <th
+                            scope="col"
+                            className="w-[35%] py-3 px-4 text-xs font-bold text-foreground"
+                          >
+                            Batch ID
+                          </th>
+                          <th
+                            scope="col"
+                            className="w-[35%] py-3 px-4 text-xs font-bold text-foreground whitespace-nowrap"
+                          >
+                            Date started
+                          </th>
+                          <th
+                            scope="col"
+                            className="w-[30%] py-3 px-4 text-xs font-bold text-foreground"
+                          >
+                            Status
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {machineBatches.map((batch) => (
+                          <tr
+                            key={batch.id}
+                            className="h-11 transition-colors hover:bg-black/2"
+                          >
+                            <td className="py-2 px-4 text-xs font-normal text-foreground truncate">
+                              {batch.id}
+                            </td>
+                            <td className="py-2 px-4 text-xs font-normal text-foreground whitespace-nowrap">
+                              {batch.startDate}
+                            </td>
+                            <td className="py-2 px-4 whitespace-nowrap">
+                              {batch.status === 'In progress' ? (
+                                <span className="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-brand-100 text-brand-700">
+                                  In progress
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#E4F4D6] text-[#3D7826]">
+                                  Completed
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <MachineSensorsSection machine={machine} isOpen={isOpen} />
           </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { PaginatedResult } from '@/lib/utils'
 import type { Barangay } from './barangay'
 
@@ -40,8 +41,59 @@ export interface Machine {
     moisture: number | null
     oxygen: number | null
     co2: number | null
+    details?: {
+      temperature?: {
+        left?: number | null
+        middle?: number | null
+        right?: number | null
+      }
+      ambient?: {
+        temperature?: number | null
+        humidity?: number | null
+      }
+      moisture?: {
+        left?: number | null
+        right?: number | null
+      }
+    }
     updatedAt: string
   }
+}
+
+export const machineSensorSchema = z.object({
+  id: z.string(),
+  machineId: z.string(),
+  sensorType: z.string(),
+  location: z.string().nullable().optional(),
+  unit: z.string().nullable().optional(),
+  status: z.string().default('active'),
+})
+export type MachineSensor = z.infer<typeof machineSensorSchema>
+
+export const machineSensorReadingSchema = z.object({
+  id: z.string(),
+  machineId: z.string().optional(),
+  batchId: z.string().nullable().optional(),
+  recordedAt: z.string(),
+  temperature: z.number().nullable().optional(),
+  moisture: z.number().nullable().optional(),
+  oxygen: z.number().nullable().optional(),
+  co2: z.number().nullable().optional(),
+})
+export type MachineSensorReading = z.infer<typeof machineSensorReadingSchema>
+
+export const machineReadingsResponseSchema = z.object({
+  sensors: z.array(machineSensorSchema).default([]),
+  readings: z.array(machineSensorReadingSchema).default([]),
+  hasMore: z.boolean().default(false),
+})
+export type MachineReadingsResponse = z.infer<typeof machineReadingsResponseSchema>
+
+export interface MachineReadingsQueryParams {
+  startDate?: string
+  endDate?: string
+  offset?: number
+  limit?: number
 }
 
 export interface MachineStatsData {
