@@ -37,7 +37,8 @@ export interface OperatorQueryParams {
 export type OperatorListResponse = PaginatedResult<OperatorAccount>
 
 export interface UpdateOperatorInput {
-  fullName: string
+  firstName?: string
+  lastName?: string
   birthday?: string | null
 }
 

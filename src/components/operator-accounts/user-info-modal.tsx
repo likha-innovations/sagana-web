@@ -1,12 +1,14 @@
 import { useState, useMemo, useRef, type ChangeEvent } from 'react'
 import { X, Archive, Check, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { updateProfileSchema } from '@/types/auth'
 import type {
   OperatorAccount,
   UpdateOperatorInput,
 } from '@/types/operator'
 import { getOperatorBarangayName, resolveNameParts } from '@/types/operator'
 import { useDialogFocus } from '@/hooks/use-dialog-focus'
-import { formatBirthday, formatDate, stripEmoji } from '@/lib/utils'
+import { formatBirthday, formatDate, stripEmoji, toCanonicalBirthday } from '@/lib/utils'
 
 interface UserInfoModalProps {
   isOpen: boolean
@@ -99,12 +101,42 @@ function UserInfoModalContent({
   }
 
   const handleSave = async () => {
+    const trimmedFirst = firstName.trim()
+    const trimmedLast = lastName.trim()
+    const trimmedBirthday = birthday.trim()
+
+    const payload: UpdateOperatorInput = {}
+    if (trimmedFirst !== initialName.firstName.trim()) {
+      payload.firstName = trimmedFirst
+    }
+    if (trimmedLast !== initialName.lastName.trim()) {
+      payload.lastName = trimmedLast
+    }
+    if (trimmedBirthday !== initialBirthday.trim()) {
+      if (trimmedBirthday) {
+        const canonical = toCanonicalBirthday(trimmedBirthday)
+        if (!canonical || !/^\d{4}-\d{2}-\d{2}$/.test(canonical)) {
+          toast.error('Please enter a valid birthday (mm/dd/yyyy)')
+          return
+        }
+        payload.birthday = canonical
+      } else {
+        payload.birthday = ''
+      }
+    }
+
+    const parsed = updateProfileSchema.safeParse(payload)
+    if (!parsed.success) {
+      toast.error(
+        parsed.error.issues[0]?.message ||
+          'First and last names must be at least 2 characters'
+      )
+      return
+    }
+
     try {
       setIsSaving(true)
-      await onSave(operator, {
-        fullName: `${firstName.trim()} ${lastName.trim()}`.trim(),
-        birthday: birthday.trim(),
-      })
+      await onSave(operator, parsed.data)
     } finally {
       setIsSaving(false)
     }
@@ -365,7 +397,7 @@ export function UserInfoModal({
 
   return (
     <UserInfoModalContent
-      key={`${operator.id}-${operator.fullName ?? ''}-${operator.birthday ?? ''}`}
+      key={`${operator.id}-${operator.firstName ?? ''}-${operator.lastName ?? ''}-${operator.fullName ?? ''}-${operator.birthday ?? ''}`}
       operator={operator}
       onClose={onClose}
       onSave={onSave}
