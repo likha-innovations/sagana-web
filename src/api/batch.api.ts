@@ -124,10 +124,18 @@ export async function fetchBatchStats(): Promise<BatchStatsData> {
 export async function fetchBatchTemperature(
   batchId: string
 ): Promise<BatchTemperatureReading[]> {
-  try {
-    const raw = await api.get<unknown>(
-      `/batches/${encodeURIComponent(batchId)}/readings?limit=1000`
-    )
+  const limit = 1000
+  const maxPages = 5
+  const collected: BatchTemperatureReading[] = []
+
+  for (let page = 0; page < maxPages; page++) {
+    const offset = page * limit
+    const endpoint =
+      offset === 0
+        ? `/batches/${encodeURIComponent(batchId)}/readings?limit=${limit}`
+        : `/batches/${encodeURIComponent(batchId)}/readings?offset=${offset}&limit=${limit}`
+
+    const raw = await api.get<unknown>(endpoint)
     const readingsPayload =
       raw &&
       typeof raw === 'object' &&
@@ -138,12 +146,25 @@ export async function fetchBatchTemperature(
           ? raw
           : null
 
-    if (readingsPayload) {
-      return batchTemperatureReadingSchema.array().catch([]).parse(readingsPayload)
+    if (!readingsPayload) break
+
+    for (const item of readingsPayload) {
+      const parsed = batchTemperatureReadingSchema.safeParse(item)
+      if (parsed.success) {
+        collected.push(parsed.data)
+      }
     }
-    return []
-  } catch (err) {
-    logger.warn('Failed to fetch batch temperature:', { batchId, err })
-    return []
+
+    const hasMore =
+      Boolean(
+        raw &&
+          typeof raw === 'object' &&
+          'hasMore' in raw &&
+          (raw as { hasMore?: unknown }).hasMore === true
+      ) && readingsPayload.length >= limit
+
+    if (!hasMore) break
   }
+
+  return collected
 }

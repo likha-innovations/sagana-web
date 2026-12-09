@@ -10,9 +10,12 @@ import {
   getMachineDirectRegisteredBy,
   getMachineUserIds,
   isMachineOnline,
+  machineReadingsResponseSchema,
   type Machine,
   type MachineListResponse,
   type MachineQueryParams,
+  type MachineReadingsQueryParams,
+  type MachineReadingsResponse,
   type MachineStatsData,
 } from '@/types/machine'
 
@@ -188,6 +191,29 @@ async function enrichMachines(machines: Machine[]): Promise<Machine[]> {
 
 export const machineApi = {
   list: (): Promise<Machine[]> => api.get<Machine[]>('/machines'),
+  getReadings: async (
+    id: string,
+    params: MachineReadingsQueryParams = {}
+  ): Promise<MachineReadingsResponse> => {
+    const search = new URLSearchParams()
+    if (params.startDate) search.set('startDate', params.startDate)
+    if (params.endDate) search.set('endDate', params.endDate)
+    if (params.offset !== undefined) search.set('offset', String(params.offset))
+    search.set('limit', String(params.limit ?? 200))
+
+    const qs = search.toString()
+    const raw = await api.get<unknown>(
+      `/machines/${encodeURIComponent(id)}/readings${qs ? `?${qs}` : ''}`
+    )
+    return machineReadingsResponseSchema.parse(raw)
+  },
+}
+
+export async function fetchMachineReadings(
+  machineId: string,
+  params: MachineReadingsQueryParams = {}
+): Promise<MachineReadingsResponse> {
+  return machineApi.getReadings(machineId, params)
 }
 
 export async function fetchMachines(

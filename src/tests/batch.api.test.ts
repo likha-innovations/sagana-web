@@ -176,5 +176,52 @@ describe('batch.api', () => {
       expect(readings[0].temperature).toBe(48.5)
       expect(readings[0].recordedAt).toBe('2026-10-02T08:00:00.000Z')
     })
+
+    it('keeps valid temperature entries even if another item is malformed and follows hasMore pagination', async () => {
+      const firstPageReadings = Array.from({ length: 1000 }, (_, i) => ({
+        id: `reading:${i}`,
+        batchId: 'CB2610QC1001',
+        recordedAt: '2026-10-02T08:00:00.000Z',
+        temperature: 45 + (i % 10),
+      }))
+      firstPageReadings[5] = {
+        id: 'reading:bad',
+        batchId: 'CB2610QC1001',
+        recordedAt: '2026-10-02T08:00:00.000Z',
+        temperature: 'not-a-number' as unknown as number,
+      }
+
+      jest
+        .mocked(api.get)
+        .mockResolvedValueOnce({
+          sensors: [],
+          readings: firstPageReadings,
+          hasMore: true,
+        })
+        .mockResolvedValueOnce({
+          sensors: [],
+          readings: [
+            {
+              id: 'reading:1000',
+              batchId: 'CB2610QC1001',
+              recordedAt: '2026-10-01T08:00:00.000Z',
+              temperature: 40.2,
+            },
+          ],
+          hasMore: false,
+        })
+
+      const readings = await fetchBatchTemperature('CB2610QC1001')
+      expect(api.get).toHaveBeenNthCalledWith(
+        1,
+        '/batches/CB2610QC1001/readings?limit=1000'
+      )
+      expect(api.get).toHaveBeenNthCalledWith(
+        2,
+        '/batches/CB2610QC1001/readings?offset=1000&limit=1000'
+      )
+      expect(readings).toHaveLength(1000)
+      expect(readings[readings.length - 1].temperature).toBe(40.2)
+    })
   })
 })

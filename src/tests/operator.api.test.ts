@@ -98,19 +98,39 @@ describe('operator.api', () => {
     expect(api.delete).toHaveBeenCalledWith('/operators/op-1')
   })
 
-  it('preserves UTC calendar day in formatBirthday and operatorApi.update across timezones', async () => {
+  it('preserves UTC calendar day in formatBirthday and sends UpdateProfileDto fields in operatorApi.update', async () => {
     expect(formatBirthday('1995-05-05T00:00:00.000Z')).toBe('05/05/1995')
     expect(formatBirthday('1995-05-05')).toBe('05/05/1995')
 
-    jest.mocked(api.patch).mockResolvedValueOnce({})
-    await operatorApi.update('op-1', {
+    jest.mocked(api.patch).mockResolvedValueOnce({
+      ...mockOperators[0],
+      firstName: 'Maria',
+      lastName: 'Santos',
       fullName: 'Maria Santos',
+      birthday: '1995-05-05T00:00:00.000Z',
+    })
+    await operatorApi.update('op-1', {
+      firstName: 'Maria',
+      lastName: 'Santos',
       birthday: '05/05/1995',
     })
 
     expect(api.patch).toHaveBeenCalledWith('/operators/op-1', {
-      fullName: 'Maria Santos',
+      firstName: 'Maria',
+      lastName: 'Santos',
       birthday: '1995-05-05',
+    })
+
+    jest.mocked(api.patch).mockResolvedValueOnce({
+      ...mockOperators[0],
+      birthday: null,
+    })
+    await operatorApi.update('op-1', {
+      birthday: '',
+    })
+
+    expect(api.patch).toHaveBeenLastCalledWith('/operators/op-1', {
+      birthday: '',
     })
   })
 

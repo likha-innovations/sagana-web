@@ -39,12 +39,23 @@ export const operatorApi = {
     logger.info('Updating operator status', { id, status })
     return api.patch<void>(`/operators/${id}/status`, { status })
   },
-  update: (id: string, data: UpdateOperatorInput): Promise<void> => {
+  update: (id: string, data: UpdateOperatorInput): Promise<OperatorAccount> => {
     logger.info('Updating operator profile', { id })
-    return api.patch<void>(`/operators/${id}`, {
-      fullName: data.fullName.trim(),
-      birthday: toCanonicalBirthday(data.birthday ?? undefined),
-    })
+    const payload: {
+      firstName?: string
+      lastName?: string
+      birthday?: string
+    } = {}
+    if (data.firstName !== undefined) {
+      payload.firstName = data.firstName.trim()
+    }
+    if (data.lastName !== undefined) {
+      payload.lastName = data.lastName.trim()
+    }
+    if (data.birthday !== undefined) {
+      payload.birthday = toCanonicalBirthday(data.birthday ?? undefined) ?? ''
+    }
+    return api.patch<OperatorAccount>(`/operators/${encodeURIComponent(id)}`, payload)
   },
   delete: (id: string): Promise<void> => {
     logger.info('Deleting operator', { id })

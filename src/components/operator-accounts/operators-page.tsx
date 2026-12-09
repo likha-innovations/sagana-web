@@ -183,20 +183,35 @@ export function OperatorAccountsPage() {
     data: UpdateOperatorInput
   ) => {
     try {
-      await updateOperatorMutation.mutateAsync({ id: operator.id, data })
-      toast.success(`Operator ${data.fullName} updated`)
-      setUserInfoOperator((prev) =>
-        prev
-          ? {
-              ...prev,
-              fullName: data.fullName,
-              birthday: data.birthday ?? null,
-            }
-          : null
-      )
+      const updated = await updateOperatorMutation.mutateAsync({ id: operator.id, data })
+      const resolved =
+        updated && typeof updated === 'object' && 'id' in updated ? updated : null
+
+      setUserInfoOperator((prev) => {
+        if (!prev) return null
+        if (resolved) return resolved
+        const nextFirst = data.firstName ?? prev.firstName ?? null
+        const nextLast = data.lastName ?? prev.lastName ?? null
+        const nextFull = [nextFirst, nextLast].filter(Boolean).join(' ') || prev.fullName
+        return {
+          ...prev,
+          firstName: nextFirst,
+          lastName: nextLast,
+          fullName: nextFull,
+          birthday: data.birthday !== undefined ? (data.birthday || null) : prev.birthday,
+        }
+      })
+
+      const displayName = resolved
+        ? getOperatorName(resolved)
+        : [data.firstName ?? operator.firstName, data.lastName ?? operator.lastName]
+            .filter(Boolean)
+            .join(' ') || getOperatorName(operator)
+      toast.success(`Operator ${displayName} updated`)
     } catch (err) {
       logger.error('Failed to update operator:', err)
-      toast.error('Failed to update operator')
+      const message = err instanceof Error ? err.message : 'Failed to update operator'
+      toast.error(message)
     }
   }
 
