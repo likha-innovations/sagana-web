@@ -1,6 +1,6 @@
 import { api } from './client'
-import { createLogger } from '@/lib/logger'
-import type { User, UpdateProfileInput, ChangeAdminPasswordInput } from '@/types/auth'
+import { createLogger } from '../lib/logger'
+import type { User, UpdateProfileInput, ChangeAdminPasswordInput } from '../types/auth'
 
 const logger = createLogger('UserApi')
 

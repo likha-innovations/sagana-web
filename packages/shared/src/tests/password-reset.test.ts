@@ -2,7 +2,7 @@ import {
   resetPasswordConfirmSchema,
   resetPasswordRequestSchema,
   verifyCodeSchema,
-} from '@/types/auth'
+} from '../types/auth'
 import {
   PASSWORD_RULES,
   applyOtpChange,
@@ -10,7 +10,7 @@ import {
   isClerkIdentifierNotFoundError,
   isClerkSessionExistsError,
   isPasswordValid,
-} from '@/lib/password-reset'
+} from '../lib/password-reset'
 
 describe('Password Reset Validation & Helpers', () => {
   describe('Zod schemas', () => {

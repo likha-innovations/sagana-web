@@ -1,0 +1,47 @@
+{
+  "name": "@sagana/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./api/client": "./src/api/client.ts",
+    "./api/user": "./src/api/user.api.ts",
+    "./context/auth": "./src/context/auth-context.tsx",
+    "./context/socket": "./src/context/socket-context.tsx",
+    "./hooks/use-dialog-focus": "./src/hooks/use-dialog-focus.ts",
+    "./lib/auth-token": "./src/lib/auth-token.ts",
+    "./lib/csv-utils": "./src/lib/csv-utils.ts",
+    "./lib/date-range": "./src/lib/date-range.ts",
+    "./lib/logger": "./src/lib/logger.ts",
+    "./lib/password-reset": "./src/lib/password-reset.ts",
+    "./lib/session-persistence": "./src/lib/session-persistence.ts",
+    "./lib/socket": "./src/lib/socket.ts",
+    "./lib/utils": "./src/lib/utils.ts",
+    "./types/api": "./src/types/api.ts",
+    "./types/auth": "./src/types/auth.ts"
+  },
+  "scripts": {
+    "test": "jest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@clerk/react": "^6.17.2",
+    "@tanstack/react-query": "^5.103.2",
+    "socket.io-client": "4.8.3",
+    "zod": "4.4.3"
+  },
+  "peerDependencies": {
+    "react": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "jest": "^30.5.2",
+    "react": "^19.2.8",
+    "ts-jest": "^29.4.15",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  }
+}

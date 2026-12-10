@@ -1,8 +1,8 @@
-import { api } from '@/api/client'
-import { userApi } from '@/api/user.api'
-import { updateProfileSchema, changeAdminPasswordSchema } from '@/types/auth'
+import { api } from '../api/client'
+import { userApi } from '../api/user.api'
+import { updateProfileSchema, changeAdminPasswordSchema } from '../types/auth'
 
-jest.mock('@/api/client', () => ({
+jest.mock('../api/client', () => ({
   api: {
     get: jest.fn(),
     patch: jest.fn(),

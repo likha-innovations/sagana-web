@@ -9,20 +9,20 @@ import {
   verifyCodeSchema,
   resetPasswordRequestSchema,
   resetPasswordConfirmSchema,
-} from '@/types/auth'
-import { userApi } from '@/api/user.api'
-import { setAuthTokenGetter } from '@/lib/auth-token'
-import { createLogger } from '@/lib/logger'
+} from '../types/auth'
+import { userApi } from '../api/user.api'
+import { setAuthTokenGetter } from '../lib/auth-token'
+import { createLogger } from '../lib/logger'
 import {
   clearSessionPersistence,
   requireKeepSignedInPersistence,
   shouldExpireSessionOnBoot,
-} from '@/lib/session-persistence'
+} from '../lib/session-persistence'
 import {
   extractClerkErrorMessage,
   isClerkIdentifierNotFoundError,
   isClerkSessionExistsError,
-} from '@/lib/password-reset'
+} from '../lib/password-reset'
 
 const logger = createLogger('AuthContext')
 
@@ -56,7 +56,12 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null)
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export interface AuthProviderProps {
+  children: ReactNode
+  allowedRoles?: readonly UserRole[]
+}
+
+export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProviderProps) {
   const clerk = useClerk()
   const { isSignedIn, isLoaded: authLoaded, signOut: clerkSignOut, getToken } = useAuth()
   const { session } = useSession()
@@ -184,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const role: UserRole = user?.role || 'operator'
   const isPendingPasswordChange = Boolean(
-    isSignedIn && user?.role === 'admin' && user?.status === 'pending'
+    isSignedIn && user?.role && allowedRoles.includes(user.role) && user?.status === 'pending'
   )
 
   const withCleanClerkSession = useCallback(
@@ -263,8 +268,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           }
 
-          if (verifiedRole && verifiedRole !== 'admin') {
-            logger.warn(`User ${email} has role '${verifiedRole}', not 'admin'. Rejecting sign-in.`)
+          if (verifiedRole && !allowedRoles.includes(verifiedRole as UserRole)) {
+            logger.warn(
+              `User ${email} has role '${verifiedRole}', expected one of [${allowedRoles.join(', ')}]. Rejecting sign-in.`
+            )
             await clerkSignOut(() => {})
             clearSessionPersistence()
             setDbUser(null)
@@ -286,7 +293,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsActionLoading(false)
       }
     },
-    [clerkSignIn, setSignInActive, clerk, getToken, clerkSignOut, withCleanClerkSession]
+    [clerkSignIn, setSignInActive, clerk, getToken, clerkSignOut, withCleanClerkSession, allowedRoles]
   )
 
   const requestPasswordReset = useCallback(

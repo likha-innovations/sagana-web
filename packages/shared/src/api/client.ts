@@ -1,6 +1,6 @@
-import { ApiError, type ApiResponse, type ApiErrorResponse } from '@/types/api'
-import { getAuthToken } from '@/lib/auth-token'
-import { createLogger } from '@/lib/logger'
+import { ApiError, type ApiResponse, type ApiErrorResponse } from '../types/api'
+import { getAuthToken } from '../lib/auth-token'
+import { createLogger } from '../lib/logger'
 
 const logger = createLogger('ApiClient')
 

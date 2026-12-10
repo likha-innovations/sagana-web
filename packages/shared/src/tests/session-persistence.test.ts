@@ -7,7 +7,7 @@ import {
   requireKeepSignedInPersistence,
   shouldExpireSessionOnBoot,
   type StorageLike,
-} from '@/lib/session-persistence'
+} from '../lib/session-persistence'
 
 function createMemoryStorage(): StorageLike {
   const store = new Map<string, string>()

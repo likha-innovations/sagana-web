@@ -5,7 +5,7 @@ import {
   paginateList,
   stripEmoji,
   toCanonicalBirthday,
-} from '@/lib/utils'
+} from '../lib/utils'
 
 describe('Shared formatting and pagination utils', () => {
   it('formats dates with configurable empty and invalid fallbacks', () => {

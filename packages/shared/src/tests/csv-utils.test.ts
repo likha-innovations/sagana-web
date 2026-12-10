@@ -1,4 +1,4 @@
-import { escapeCsvCell } from '@/lib/csv-utils'
+import { escapeCsvCell } from '../lib/csv-utils'
 
 describe('escapeCsvCell', () => {
   it('neutralizes formula-leading strings while keeping numeric cells unprefixed', () => {

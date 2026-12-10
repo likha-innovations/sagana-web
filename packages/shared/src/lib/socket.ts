@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client'
-import { API_BASE_URL } from '@/api/client'
+import { API_BASE_URL } from '../api/client'
 import { getAuthToken } from './auth-token'
 import { createLogger } from './logger'
 

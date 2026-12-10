@@ -1,13 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Socket } from 'socket.io-client'
-import { useQueryClient } from '@tanstack/react-query'
-import { connectSocket, disconnectSocket } from '@/lib/socket'
+import { useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { connectSocket, disconnectSocket } from '../lib/socket'
 import { useAuthContext } from './auth-context'
-import { createLogger } from '@/lib/logger'
-import { machineKeys } from '@/hooks/use-machines'
-import { batchKeys } from '@/hooks/use-batches'
-import { dashboardKeys } from '@/hooks/use-dashboard-data'
-import { operatorKeys } from '@/hooks/use-operators'
+import { createLogger } from '../lib/logger'
 
 const logger = createLogger('SocketContext')
 
@@ -60,7 +56,14 @@ const SocketContext = createContext<SocketContextType>({
   lastUpdateTimestamp: 0,
 })
 
-export function SocketProvider({ children }: { children: ReactNode }) {
+export interface SocketProviderProps {
+  children: ReactNode
+  invalidateKeys?: readonly QueryKey[]
+}
+
+const EMPTY_KEYS: readonly QueryKey[] = []
+
+export function SocketProvider({ children, invalidateKeys = EMPTY_KEYS }: SocketProviderProps) {
   const queryClient = useQueryClient()
   const { isSignedIn, isLoaded, isPendingPasswordChange } = useAuthContext()
   const [socketState, setSocketState] = useState<Socket | null>(null)
@@ -68,6 +71,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [lastTelemetry, setLastTelemetry] = useState<TelemetryPayload | null>(null)
   const [lastStatus, setLastStatus] = useState<MachineStatusPayload | null>(null)
   const [lastUpdateTimestamp, setLastUpdateTimestamp] = useState<number>(0)
+  const invalidateKeysRef = useRef(invalidateKeys)
+
+  useEffect(() => {
+    invalidateKeysRef.current = invalidateKeys
+  }, [invalidateKeys])
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || isPendingPasswordChange) {
@@ -81,16 +89,19 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     let lastThrottle = 0
     let throttleTimeout: ReturnType<typeof setTimeout> | null = null
 
+    const invalidateAll = () => {
+      for (const queryKey of invalidateKeysRef.current) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
+    }
+
     const notifyUpdate = () => {
       const now = Date.now()
       if (now - lastThrottle > 2000) {
         lastThrottle = now
         if (isMounted) {
           setLastUpdateTimestamp(now)
-          void queryClient.invalidateQueries({ queryKey: machineKeys.all })
-          void queryClient.invalidateQueries({ queryKey: batchKeys.all })
-          void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
-          void queryClient.invalidateQueries({ queryKey: operatorKeys.all })
+          invalidateAll()
         }
       } else if (!throttleTimeout) {
         throttleTimeout = setTimeout(() => {
@@ -98,10 +109,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           lastThrottle = Date.now()
           if (isMounted) {
             setLastUpdateTimestamp(Date.now())
-            void queryClient.invalidateQueries({ queryKey: machineKeys.all })
-            void queryClient.invalidateQueries({ queryKey: batchKeys.all })
-            void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
-            void queryClient.invalidateQueries({ queryKey: operatorKeys.all })
+            invalidateAll()
           }
         }, 2000)
       }
