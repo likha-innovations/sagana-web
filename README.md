@@ -1,75 +1,113 @@
-# React + TypeScript + Vite
+<div align="center">
+  <img src="packages/ui/assets/sagana-logo.png" alt="Sagana logo" width="150" />
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# Sagana Web
 
-Currently, two official plugins are available:
+Web administration monorepo for the Sagana composting system
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Barangay admin console · Superadmin console · Shared UI & SDK · Real-time monitoring
 
-## React Compiler
+[Explore the docs](docs/index.md) · [Report a bug or request a feature](https://github.com/likha-innovations/sagana-web/issues) · [Contact](mailto:likhainnovations.tech@gmail.com)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+[![Contributors](https://img.shields.io/github/contributors/likha-innovations/sagana-web)](https://github.com/likha-innovations/sagana-web/graphs/contributors) [![Forks](https://img.shields.io/github/forks/likha-innovations/sagana-web)](https://github.com/likha-innovations/sagana-web/forks) [![Stars](https://img.shields.io/github/stars/likha-innovations/sagana-web)](https://github.com/likha-innovations/sagana-web/stargazers) [![Issues](https://img.shields.io/github/issues/likha-innovations/sagana-web)](https://github.com/likha-innovations/sagana-web/issues)
 
-## Expanding the ESLint configuration
+</div>
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Contents
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- [About](#about)
+- [Monorepo structure](#monorepo-structure)
+- [Features](#features)
+- [Built with](#built-with)
+- [Getting started](#getting-started)
+- [Commands](#commands)
+- [Sagana ecosystem](#sagana-ecosystem)
+- [Contact](#contact)
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## About
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Sagana Web is a pnpm workspaces monorepo housing the web administration consoles (`@sagana/admin` and `@sagana/superadmin`) and shared internal packages (`@sagana/ui` and `@sagana/shared`) for the Sagana composting system.
 
+`@sagana/admin` connects to `sagana-backend` via REST and Socket.IO for live barangay operations, while `@sagana/superadmin` provides the role-gated shell and overview scaffold with platform-wide metrics pending backend endpoints.
+
+## Monorepo structure
+
+| Workspace | Package | Description |
+| --- | --- | --- |
+| `apps/admin` | `@sagana/admin` | Barangay Admin Web Console (`http://localhost:5173`) |
+| `apps/superadmin` | `@sagana/superadmin` | Platform Superadmin Console (`http://localhost:5174`) |
+| `packages/ui` | `@sagana/ui` | Shared UI components, Tailwind theme tokens, fonts, and brand assets |
+| `packages/shared` | `@sagana/shared` | Shared API client, Clerk `AuthProvider`, `SocketProvider`, hooks, utilities, and core types |
+
+This repository uses plain pnpm workspaces without Turborepo; internal packages export raw TypeScript and CSS compiled directly by Vite. See [architecture](docs/guide/architecture.md).
+
+## Features
+
+- **Authentication and role-based access:** Clerk sign-in, password reset, and per-app role enforcement (`admin` and `superadmin`).
+- **Barangay dashboard:** View KPIs, active batch charts, user status breakdowns, and recent batches with live Socket.IO updates.
+- **Operator management:** Inspect operator accounts, suspend or archive operators, and manage or renew barangay registration codes.
+- **Machine monitoring:** Track barangay machines, view device details, and inspect live sensor readings.
+- **Compost batches:** Browse and inspect compost batch records.
+- **Report exports:** Export dashboard, operator, machine, and batch reports to PDF and CSV.
+- **Superadmin console:** Role-gated platform console scaffold wired to `@sagana/ui` and `@sagana/shared`.
+
+## Built with
+
+[React](https://react.dev/) · [TypeScript](https://www.typescriptlang.org/) · [Vite](https://vite.dev/) · [Tailwind CSS](https://tailwindcss.com/) · [React Router](https://reactrouter.com/) · [TanStack Query](https://tanstack.com/query) · [Clerk](https://clerk.com/) · [Socket.IO](https://socket.io/) · [pnpm](https://pnpm.io/)
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 24, matching CI, and pnpm 10.32.1.
+- A Clerk application with valid publishable keys and a running `sagana-backend` instance.
+
+### Installation
+
+```bash
+git clone https://github.com/likha-innovations/sagana-web.git
+cd sagana-web
+pnpm install --frozen-lockfile
+cp apps/admin/.env.example apps/admin/.env
+cp apps/superadmin/.env.example apps/superadmin/.env
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Configure `VITE_CLERK_PUBLISHABLE_KEY` and `VITE_BACKEND_URL` in each app's `.env` file using [`apps/admin/.env.example`](apps/admin/.env.example) and [`apps/superadmin/.env.example`](apps/superadmin/.env.example). Keep credentials private. See [environment variables](docs/reference/env-vars.md) and [getting started](docs/guide/getting-started.md).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+pnpm dev
 ```
+
+This starts the Admin console on `http://localhost:5173` and the Superadmin console on `http://localhost:5174`.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm dev` | Start both Admin and Superadmin dev servers in parallel |
+| `pnpm dev:admin` (or `pnpm start`) | Start the Admin Vite dev server (`http://localhost:5173`) |
+| `pnpm dev:superadmin` | Start the Superadmin Vite dev server (`http://localhost:5174`) |
+| `pnpm build` | Compile TypeScript and build all apps (`build:admin`, `build:superadmin`) |
+| `pnpm test` | Run Jest unit test suites across workspaces |
+| `pnpm lint` | Run ESLint across the entire monorepo |
+| `pnpm preview:admin` / `pnpm preview:superadmin` | Preview production builds locally |
+| `pnpm docs:dev` | Start the VitePress documentation server |
+| `pnpm docs:build` | Build the VitePress documentation |
+
+## Sagana ecosystem
+
+- **sagana-web:** Web administration monorepo (Admin and Superadmin consoles).
+- **sagana-mobile:** Operator mobile application.
+- **sagana-backend:** API, database, and device messaging services.
+- **sagana-ai:** AI component.
+- **sagana-firmware:** Machine firmware.
+
+The backend and mobile repositories are available at [sagana-backend](https://github.com/likha-innovations/sagana-backend) and [sagana-mobile](https://github.com/likha-innovations/sagana-mobile).
+
+## Contact
+
+Likha Innovations · [Email](mailto:likhainnovations.tech@gmail.com) · [Facebook](https://www.facebook.com/profile.php?id=61593904382435)
+
+## License
+
+This repository is private and does not specify an open-source license.
