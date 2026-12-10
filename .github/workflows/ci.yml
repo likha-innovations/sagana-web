@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   quality-gate:
-    name: Quality Gate (Lint, Build & Docs)
+    name: Quality Gate (Lint, Test, Build & Docs)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,7 +35,10 @@ jobs:
       - name: Lint check
         run: pnpm lint
 
-      - name: Build web application
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Build web applications
         env:
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_dummy_key_for_ci
           VITE_BACKEND_URL: http://localhost:3000
