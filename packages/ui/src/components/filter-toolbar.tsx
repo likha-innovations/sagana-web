@@ -2,8 +2,8 @@ import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { Search, Calendar, X } from 'lucide-react'
 import { CustomDropdown, type DropdownOption } from './custom-dropdown'
 import { ExportDropdown } from './export-dropdown'
-import { DATE_RANGE_OPTIONS } from '@/lib/date-range'
-import { stripEmoji } from '@/lib/utils'
+import { DATE_RANGE_OPTIONS } from '@sagana/shared/lib/date-range'
+import { stripEmoji } from '@sagana/shared/lib/utils'
 
 export interface FilterToolbarProps {
   search: string

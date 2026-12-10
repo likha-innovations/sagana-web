@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react'
 import { type LucideIcon } from 'lucide-react'
-import { Skeleton } from '@/ui/skeleton'
+import { Skeleton } from './skeleton'
 
 export interface StatCardItem {
   label: string
