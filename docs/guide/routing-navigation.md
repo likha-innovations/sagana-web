@@ -1,36 +1,40 @@
 # Routing & Navigation
 
-Routing in Sagana Web is powered by React Router v8 with role-based protection.
+Routing in both Sagana Web apps is powered by React Router v8 with role-isolated `AuthProvider` and `AuthGuard` protection.
 
-## Route Map
+## Route Maps
+
+### Admin (`apps/admin` — `http://localhost:5173`)
 
 | Path | Component | Access Level | Description |
 |---|---|---|---|
-| `/sign-in/*` | `SignInPage` | Public | Custom Clerk authentication form |
-| `/admin` | `AdminDashboard` | Protected (`admin`) | Main system status and telemetry scaffold |
-| `/` | `IndexRedirect` | Public/Redirect | Automatically resolves landing destination |
-| `*` | `IndexRedirect` | Public/Redirect | Catch-all redirect to active dashboard |
+| `/sign-in/*` | `SignInPage` | Public | Clerk sign-in form |
+| `/forgot-password` | `ForgotPasswordPage` | Public | Email OTP password reset flow |
+| `/admin` | `DashboardPage` | Protected (`admin`) | Executive KPIs and active batch overview |
+| `/admin/operator-accounts` | `OperatorsPage` | Protected (`admin`) | Barangay operator directory & barangay code |
+| `/admin/operator-accounts/:id` | `OperatorDetailPage` | Protected (`admin`) | Operator profile and batch history |
+| `/admin/machines` | `MachinesPage` | Protected (`admin`) | Machine inventory and live sensor telemetry |
+| `/admin/compost-batches` | `CompostBatchesPage` | Protected (`admin`) | Compost batch lifecycle and exports |
+| `/`, `*` | `Navigate` | Public | Redirects to `/sign-in` |
 
-## Consolidated Admin Model
+### Superadmin (`apps/superadmin` — `http://localhost:5174`)
 
-The former superadmin tier has been consolidated into the unified `admin` role:
-- All administrative tools, telemetry monitoring, and system metrics live directly under `/admin`.
-- Operators use the dedicated Sagana Mobile application.
+| Path | Component | Access Level | Description |
+|---|---|---|---|
+| `/sign-in/*` | `SignInPage` | Public | Superadmin Clerk sign-in form |
+| `/superadmin` | `DashboardPage` | Protected (`superadmin`) | Platform superadmin overview shell |
+| `/`, `*` | `Navigate` | Public | Redirects to `/sign-in` |
 
-## Static Sidebar Layout
+## Shell Layout
 
-The primary shell component (`src/components/layout/app-shell.tsx`) provides:
+Both `apps/admin/src/layout/app-shell.tsx` and `apps/superadmin/src/layout/superadmin-shell.tsx` share the same responsive structure:
 
-1. **Desktop Viewports (>= 768px)**:
-   - A static, fixed side navigation (`fixed inset-y-0 left-0 w-64`) that remains pinned in place regardless of page scroll.
-   - Main content is offset by `md:pl-64` to prevent clipping.
+1. **Desktop (`lg:` and above)**: Fixed left sidebar (`fixed inset-y-0 left-0 w-64`) with `lg:pl-64` main content offset.
+2. **Mobile (`< lg`)**: Sticky top bar with hamburger trigger and slide-over navigation drawer (`Escape` + backdrop close).
 
-2. **Mobile Viewports (< 768px)**:
-   - A compact 56px sticky top bar with hamburger menu toggle.
-   - Off-canvas drawer sliding from the left with minimum 44px tap targets and backdrop overlay.
+## Auth Guard Behavior
 
-## Role Guard Behavior
-
-The `RoleGuard` component (`src/components/layout/role-guard.tsx`) secures administrative routes:
+`AuthGuard` in each app's `src/App.tsx` checks `useAuthContext()`:
+- While Clerk and `/me` are resolving (`!isLoaded`), a centered loading spinner prevents flash of unauthenticated UI.
 - Unauthenticated users are redirected to `/sign-in`.
-- During initial session verification and database profile queries, the guard presents a clean loading spinner rather than abrupt error cards.
+- In `apps/admin`, `isPendingPasswordChange` locks navigation onto `/admin` until the required initial password change completes.

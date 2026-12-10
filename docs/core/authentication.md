@@ -1,43 +1,45 @@
 # Authentication & Roles
 
-Sagana Web uses Clerk Core combined with custom database profile synchronization.
+Both Sagana Web apps share `@sagana/shared/context/auth` (`AuthProvider` + `useAuthContext`), combining Clerk Core with `GET /me` PostgreSQL role verification.
 
 ## Architecture & Data Flow
 
 1. **Clerk Core Authentication**:
    - Manages user sessions, credentials, and JWT tokens.
-   - Initialized via `ClerkProvider` in `src/providers.tsx`.
+   - Initialized via `ClerkProvider` in each app's `src/providers.tsx` (`apps/admin` and `apps/superadmin`).
 
-2. **Backend Profile Resolution (`/me`)**:
-   - Once Clerk indicates an authenticated user, `AuthProvider` queries the backend API `/me` endpoint.
-   - Fetches the canonical role and database record from PostgreSQL.
-   - Caches the profile in React Query (`useProfile` hook).
+2. **Backend Profile Resolution (`GET /me`)**:
+   - Once Clerk indicates an authenticated user, `AuthProvider` calls `userApi.getProfile()` (`GET /me`).
+   - Fetches the canonical role and database record from PostgreSQL (auto-syncing brand-new Clerk users from `publicMetadata` on first login).
 
-3. **Normalized User Object**:
-   - Merges Clerk metadata with database profile fields into a single validated `User` type.
+3. **App-Scoped Role Enforcement (`allowedRoles`)**:
+   - `apps/admin/src/providers.tsx` mounts `<AuthProvider allowedRoles={['admin']}>`.
+   - `apps/superadmin/src/providers.tsx` mounts `<AuthProvider allowedRoles={['superadmin']}>`.
+   - Any sign-in whose resolved role is not in `allowedRoles` is signed out immediately.
 
 ## Supported Roles
 
 | Role | Target Client | Capabilities |
 |---|---|---|
-| `admin` | Sagana Web | Full access to system monitoring, telemetry streams, and operations |
-| `operator` | Sagana Mobile | Mobile telemetry logging, field sensor checks, and daily tasks |
+| `superadmin` | `apps/superadmin` (`http://localhost:5174`) | Platform-wide oversight and barangay admin management |
+| `admin` | `apps/admin` (`http://localhost:5173`) | Barangay-scoped monitoring, telemetry streams, and operator management |
+| `operator` | `sagana-mobile` | Mobile telemetry logging, field sensor checks, and daily tasks |
 
 ## Token Injection
 
-The native API client automatically queries active Clerk JWT tokens before dispatching HTTP requests:
+The shared API client queries active Clerk JWT tokens before dispatching HTTP requests:
 
 ```typescript
-// src/lib/auth-token.ts
+// packages/shared/src/lib/auth-token.ts
 setAuthTokenGetter(getToken)
 
-// src/api/client.ts
+// packages/shared/src/api/client.ts
 const token = await getAuthToken()
 if (token) {
-  headers['Authorization'] = `Bearer ${token}`
+  requestHeaders['Authorization'] = `Bearer ${token}`
 }
 ```
 
 ## Loading State Management
 
-To avoid UI flickering on page reload, `isLoaded` in `AuthContext` only resolves to `true` once both Clerk and the backend database profile have finished loading.
+To avoid UI flickering on page reload, `isLoaded` in `AuthContext` resolves to `true` only once Clerk, `useSignIn`, and the backend `/me` profile fetch have completed.

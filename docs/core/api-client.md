@@ -1,15 +1,15 @@
 # Typed API Client
 
-Overview of the native HTTP networking layer in Sagana Web.
+Overview of the shared native HTTP networking layer in `packages/shared/src/api/client.ts` (`@sagana/shared/api/client`).
 
 ## Philosophy: Zero Axios
 
-To maintain low bundle overhead and prevent unnecessary abstractions, network requests are performed using native `fetch` wrapped in a typed utility:
+Network requests use native `fetch` wrapped in a typed utility shared across all workspace apps:
 
 ```typescript
 export async function apiFetch<T>(
   endpoint: string,
-  options?: RequestInit
+  options?: FetchOptions
 ): Promise<T>
 ```
 
@@ -19,18 +19,16 @@ export async function apiFetch<T>(
    Backend responses formatted as `{ success: true, data: T }` are unwrapped directly to `T`.
 
 2. **Standardized Error Handling**:
-   Non-2xx HTTP responses throw typed `ApiError` instances containing the server message and status code.
+   Non-2xx HTTP responses throw typed `ApiError` instances containing the HTTP `statusCode` and normalized `message`.
 
-3. **Clerk JWT Injection**:
-   The active session token getter is wired via `setAuthTokenGetter` during application startup, automatically attaching `Bearer <token>` to outbound requests.
+3. **Clerk JWT Injection & 401 Retry**:
+   `AuthProvider` registers `setAuthTokenGetter(getToken)` during startup, attaching `Bearer <token>` to outbound requests and retrying once with `{ skipCache: true }` on `401`.
 
 ## Usage Example
 
 ```typescript
-import { apiFetch } from '@/api/client'
-import type { User } from '@/types/auth'
+import { api, apiFetch } from '@sagana/shared/api/client'
+import type { User } from '@sagana/shared/types/auth'
 
-export const userApi = {
-  getProfile: () => apiFetch<User>('/me'),
-}
+const profile = await api.get<User>('/me')
 ```
