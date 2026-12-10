@@ -17,7 +17,7 @@ description: Translate desktop and tablet Figma designs into production React 19
 
 - **Landmark Structures**: Use semantic HTML tags within React JSX instead of nested `<div>` soup:
   - `<header className="...">`: Screen title rows, action buttons, breadcrumbs, and date range badges.
-  - `<main className="...">`: Central route content container in `src/layout/app-shell.tsx`.
+  - `<main className="...">`: Central route content container in `apps/<app>/src/layout/`.
   - `<section aria-label="...">`: Major content regions (e.g., statistics row, table directory card).
   - `<article className="...">`: Self-contained cards (e.g., individual KPI summary card, chart card).
   - `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<th>`, `<td>`: Tabular batch and operator listings.
@@ -38,6 +38,6 @@ description: Translate desktop and tablet Figma designs into production React 19
 
 ## 4. Component Reuse First
 
-- **Reuse Existing Primitives**: Before coding a new dropdown, calendar popover, or modal, inspect `src/components/ui/` (`CustomDropdown`, `DateRangeCalendar`, `ErrorBoundary`).
+- **Reuse Existing Primitives**: Before coding a new dropdown, calendar popover, or modal, inspect `packages/ui/src/components/` (`@sagana/ui`: `CustomDropdown`, `DateRangeCalendar`, `ErrorBoundary`, `FilterToolbar`, `PageHeader`, `Pagination`, `StatsGrid`).
 - **Domain Consistency**: Mirror the established layout of sibling pages (e.g., ensure `machines-page.tsx`, `compost-batches-page.tsx`, and `operators-page.tsx` maintain consistent toolbar height, search input width, and button styles).
 
