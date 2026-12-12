@@ -214,10 +214,9 @@ export function exportDashboardReport({
 
   const batchTableRows =
     recentBatches.length === 0
-      ? [['No recently completed batches found', '', '', '', '', '', '']]
+      ? [['No recently completed batches found', '', '', '', '', '']]
       : recentBatches.map((b) => [
           b.id,
-          b.account,
           b.barangay,
           b.machine,
           b.weight,
@@ -231,7 +230,6 @@ export function exportDashboardReport({
     head: [
       [
         'Batch ID',
-        'Operator',
         'Barangay',
         'Machine',
         'Weight',
