@@ -4,6 +4,55 @@ import type { ActiveBatchPhase } from '@/components/dashboard/active-batches-cha
 import type { UserStatusSegment } from '@/components/dashboard/user-status-chart'
 import type { BatchRow } from '@/components/dashboard/recent-batches-table'
 
+export interface MethaneEmissionsSummary {
+  batchCount: number
+  totalGreensKg: number
+  totalFeedstockKg: number
+  avoidedCh4Kg: number
+  avoidedCo2eKg: number
+}
+
+export interface MethaneMethodologyParameters {
+  doc: number
+  docf: number
+  mcf: number
+  f: number
+  molecularWeightRatio: number
+  ox: number
+  efLandfill: number
+  efCompost: number
+  netCh4Factor: number
+  gwp100: number
+  netCo2eFactor: number
+}
+
+export interface MethaneMethodology {
+  standard: string
+  parameters: MethaneMethodologyParameters
+}
+
+export interface MethaneBatchBreakdown {
+  batchId: string
+  machineId: string
+  machineName: string
+  barangayId: string
+  status: string
+  startDate: string
+  completionDate: string | null
+  greensWeightKg: number
+  totalWeightKg: number
+  avoidedCh4Kg: number
+  avoidedCo2eKg: number
+}
+
+export interface MethaneEmissionsData {
+  barangayId: string | null
+  baseline: string
+  methodology?: MethaneMethodology | null
+  summary: MethaneEmissionsSummary
+  batches: MethaneBatchBreakdown[]
+}
+
 export interface DashboardData {
   kpis: KpiCardProps[]
   phaseData: ActiveBatchPhase[]
@@ -11,6 +60,7 @@ export interface DashboardData {
   recentBatches: BatchRow[]
   totalThisMonth: number
   barangayName?: string
+  methaneData?: MethaneEmissionsData | null
 }
 
 export const emptyDashboardData: DashboardData = {
@@ -34,8 +84,9 @@ export const emptyDashboardData: DashboardData = {
     {
       label: 'Estimated avoided methane',
       value: '0',
-      unit: 'CO₂',
-      delta: '0.0t est.',
+      unit: 'kg CO₂e',
+      delta: '0 kg CH₄',
+      subtitle: '0 kg CH₄',
       deltaTone: 'good',
       icon: Wind,
     },
@@ -67,6 +118,7 @@ export const emptyDashboardData: DashboardData = {
   ],
   recentBatches: [],
   totalThisMonth: 0,
+  methaneData: null,
 }
 
 export const defaultDashboardData: DashboardData = emptyDashboardData
