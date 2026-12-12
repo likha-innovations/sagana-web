@@ -1,0 +1,151 @@
+import { api } from '@sagana/shared/api/client'
+import { resolveDateRange } from '@sagana/shared/lib/date-range'
+import { paginateList } from '@sagana/shared/lib/utils'
+import {
+  auditLogListResponseSchema,
+  formatAuditActionLabel,
+  formatAuditEntityLabel,
+  getAuditActorName,
+  type AuditLog,
+  type AuditLogApiResponse,
+  type AuditLogListResponse,
+  type AuditLogQueryParams,
+  type AuditLogStatsData,
+} from '@/types/audit-log'
+
+interface BackendAuditLogFilters {
+  entityType?: string
+  actorRole?: string
+  action?: string
+  from?: string
+  to?: string
+  offset: number
+  limit: number
+}
+
+function buildAuditLogQueryString(filters: BackendAuditLogFilters): string {
+  const search = new URLSearchParams()
+  if (filters.entityType && filters.entityType !== 'all') {
+    search.set('entityType', filters.entityType)
+  }
+  if (filters.actorRole && filters.actorRole !== 'all') {
+    search.set('actorRole', filters.actorRole)
+  }
+  if (filters.action && filters.action !== 'all') {
+    search.set('action', filters.action)
+  }
+  if (filters.from) {
+    search.set('from', filters.from)
+  }
+  if (filters.to) {
+    search.set('to', filters.to)
+  }
+  search.set('offset', String(filters.offset))
+  search.set('limit', String(filters.limit))
+  return search.toString()
+}
+
+function detailsMatchQuery(
+  details: Record<string, unknown> | null | undefined,
+  q: string
+): boolean {
+  if (!details) return false
+  return Object.values(details).some(
+    (val) => typeof val === 'string' && val.toLowerCase().includes(q)
+  )
+}
+
+function matchesSearchQuery(log: AuditLog, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+
+  return (
+    log.description.toLowerCase().includes(q) ||
+    log.action.toLowerCase().includes(q) ||
+    formatAuditActionLabel(log.action).toLowerCase().includes(q) ||
+    log.entityType.toLowerCase().includes(q) ||
+    formatAuditEntityLabel(log.entityType).toLowerCase().includes(q) ||
+    Boolean(log.barangay?.name && log.barangay.name.toLowerCase().includes(q)) ||
+    Boolean(log.entityId && log.entityId.toLowerCase().includes(q)) ||
+    getAuditActorName(log).toLowerCase().includes(q) ||
+    Boolean(log.actor?.email && log.actor.email.toLowerCase().includes(q)) ||
+    Boolean(log.actorId && log.actorId.toLowerCase().includes(q)) ||
+    detailsMatchQuery(log.details, q)
+  )
+}
+
+export const auditLogApi = {
+  list: async (filters: BackendAuditLogFilters): Promise<AuditLogApiResponse> => {
+    const qs = buildAuditLogQueryString(filters)
+    const raw = await api.get<unknown>(`/audit-logs?${qs}`)
+    return auditLogListResponseSchema.parse(raw)
+  },
+}
+
+export async function fetchAuditLogs(
+  params: AuditLogQueryParams = {}
+): Promise<AuditLogListResponse> {
+  const {
+    search = '',
+    entityType = 'all',
+    actorRole = 'all',
+    action = 'all',
+    dateRange = 'all',
+    page = 1,
+    pageSize = 10,
+  } = params
+
+  const range = resolveDateRange(dateRange)
+  const from = range?.start.toISOString()
+  const to = range?.end.toISOString()
+  const trimmedSearch = search.trim()
+
+  if (!trimmedSearch) {
+    const safePage = Math.max(1, page)
+    const offset = (safePage - 1) * pageSize
+    const res = await auditLogApi.list({
+      entityType,
+      actorRole,
+      action,
+      from,
+      to,
+      offset,
+      limit: pageSize,
+    })
+
+    return {
+      data: res.items,
+      total: res.total,
+      page: safePage,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(res.total / pageSize)),
+    }
+  }
+
+  const res = await auditLogApi.list({
+    entityType,
+    actorRole,
+    action,
+    from,
+    to,
+    offset: 0,
+    limit: 200,
+  })
+
+  const filtered = res.items.filter((log) => matchesSearchQuery(log, trimmedSearch))
+  return paginateList(filtered, Math.max(1, page), pageSize)
+}
+
+export async function fetchAuditLogStats(): Promise<AuditLogStatsData> {
+  const [allRes, adminRes, operatorRes] = await Promise.all([
+    auditLogApi.list({ offset: 0, limit: 1 }),
+    auditLogApi.list({ actorRole: 'admin', offset: 0, limit: 1 }),
+    auditLogApi.list({ actorRole: 'operator', offset: 0, limit: 1 }),
+  ])
+
+  return {
+    total: allRes.total,
+    adminActions: adminRes.total,
+    operatorActions: operatorRes.total,
+  }
+}
