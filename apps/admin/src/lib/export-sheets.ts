@@ -107,9 +107,8 @@ export function exportDashboardToSheets(
     'Barangay',
     'Period',
     'Metric / Batch ID',
-    'Value / Operator',
-    'Unit / Machine',
-    'Weight / Metric',
+    'Value / Machine',
+    'Unit / Weight',
     'Days / Note',
     'Completed Date',
   ]
@@ -123,7 +122,6 @@ export function exportDashboardToSheets(
     String(kpi.unit ?? ''),
     '',
     '',
-    '',
   ])
 
   const batchRows = recentBatches.map((b) => [
@@ -131,7 +129,6 @@ export function exportDashboardToSheets(
     b.barangay,
     dateRange,
     b.id,
-    b.account,
     b.machine,
     b.weight,
     b.days,

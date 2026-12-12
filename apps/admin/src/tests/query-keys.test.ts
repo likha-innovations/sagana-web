@@ -12,6 +12,7 @@ import { machineKeys } from '@/hooks/use-machines'
 import { batchKeys } from '@/hooks/use-batches'
 import { operatorKeys } from '@/hooks/use-operators'
 import { dashboardKeys } from '@/hooks/use-dashboard-data'
+import { auditLogKeys } from '@/hooks/use-audit-logs'
 
 describe('Query Key Factories', () => {
   it('generates consistent machine query keys', () => {
@@ -54,5 +55,15 @@ describe('Query Key Factories', () => {
   it('generates consistent dashboard query keys', () => {
     expect(dashboardKeys.all).toEqual(['dashboard'])
     expect(dashboardKeys.data).toEqual(['dashboard', 'data'])
+  })
+
+  it('generates consistent audit log query keys', () => {
+    expect(auditLogKeys.all).toEqual(['audit-logs'])
+    expect(auditLogKeys.stats).toEqual(['audit-logs', 'stats'])
+    expect(auditLogKeys.list({ entityType: 'machine', page: 2 })).toEqual([
+      'audit-logs',
+      'list',
+      { entityType: 'machine', page: 2 },
+    ])
   })
 })

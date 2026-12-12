@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
-import { ChevronUp, Cpu, Layers, LayoutDashboard, Menu, Users, X } from 'lucide-react'
+import { ChevronUp, Cpu, Layers, LayoutDashboard, Menu, ScrollText, Users, X } from 'lucide-react'
 import saganaLogo from '@sagana/ui/assets/sagana-logo.png'
 import { useAuthContext } from '@sagana/shared/context/auth'
 import { getInitials } from '@sagana/shared/lib/utils'
@@ -13,6 +13,7 @@ const navLinks = [
   { to: '/admin/operator-accounts', label: 'Operator Accounts', icon: Users },
   { to: '/admin/machines', label: 'Machines', icon: Cpu },
   { to: '/admin/compost-batches', label: 'Compost Batches', icon: Layers },
+  { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText },
 ]
 
 function getNavLinkClasses(isActive: boolean) {

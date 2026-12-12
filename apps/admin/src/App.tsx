@@ -5,6 +5,7 @@ import { CompostBatchesPage } from '@/components/compost-batches/compost-batches
 import { DashboardPage } from '@/components/dashboard/dashboard-page'
 import { MachinesPage } from '@/components/machines/machines-page'
 import { OperatorsPage } from '@/components/operator-accounts/operators-page'
+import { AuditLogsPage } from '@/components/audit-logs/audit-logs-page'
 import { SignInPage } from '@/routes/auth/sign-in'
 import { ForgotPasswordPage } from '@/routes/auth/forgot-password'
 import { OperatorDetailPage } from '@/components/operator-accounts/operator-detail-page'
@@ -17,6 +18,7 @@ const adminRoutes = [
   { path: '/admin/operators', element: <Navigate to="/admin/operator-accounts" replace /> },
   { path: '/admin/machines', element: <MachinesPage /> },
   { path: '/admin/compost-batches', element: <CompostBatchesPage /> },
+  { path: '/admin/audit-logs', element: <AuditLogsPage /> },
 ]
 
 const publicRoutes = [

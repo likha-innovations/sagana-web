@@ -10,12 +10,14 @@ import { machineKeys } from '@/hooks/use-machines'
 import { batchKeys } from '@/hooks/use-batches'
 import { dashboardKeys } from '@/hooks/use-dashboard-data'
 import { operatorKeys } from '@/hooks/use-operators'
+import { auditLogKeys } from '@/hooks/use-audit-logs'
 
 const ADMIN_SOCKET_INVALIDATE_KEYS = [
   machineKeys.all,
   batchKeys.all,
   dashboardKeys.all,
   operatorKeys.all,
+  auditLogKeys.all,
 ]
 
 const CLERK_PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
