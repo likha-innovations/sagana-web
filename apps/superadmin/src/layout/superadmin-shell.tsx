@@ -1,12 +1,22 @@
 import { useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
-import { LayoutDashboard, LogOut, Menu, X } from 'lucide-react'
+import {
+  Building2,
+  ChevronUp,
+  LayoutDashboard,
+  Menu,
+  UserPlus,
+  X,
+} from 'lucide-react'
 import saganaLogo from '@sagana/ui/assets/sagana-logo.png'
 import { useAuthContext } from '@sagana/shared/context/auth'
 import { getInitials } from '@sagana/shared/lib/utils'
+import { SuperadminAccountModal } from '@/components/superadmin-account-modal'
 
 const navLinks = [
   { to: '/superadmin', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/superadmin/admins', label: 'Admin Accounts', icon: UserPlus },
+  { to: '/superadmin/barangays', label: 'Barangays', icon: Building2 },
 ]
 
 function getNavLinkClasses(isActive: boolean) {
@@ -19,14 +29,27 @@ function getNavLinkClasses(isActive: boolean) {
 }
 
 export function SuperadminShell({ children }: { children?: ReactNode }) {
-  const { user, signOut } = useAuthContext()
+  const { user } = useAuthContext()
   const location = useLocation()
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [accountModalOpen, setAccountModalOpen] = useState(false)
 
   const closeSidebar = () => setMobileSidebarOpen(false)
   const currentPath = location.pathname
-  const userInitials = getInitials(user?.fullName, 'SA')
-  const displayName = user?.fullName || 'Superadmin'
+
+  const displayName =
+    [user?.firstName, user?.lastName]
+      .map((p) => p?.trim())
+      .filter(Boolean)
+      .join(' ') ||
+    user?.fullName ||
+    'Superadmin'
+  const userInitials = getInitials(displayName, 'SA')
+
+  const openAccountModal = () => {
+    closeSidebar()
+    setAccountModalOpen(true)
+  }
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between px-7 py-8">
@@ -40,7 +63,9 @@ export function SuperadminShell({ children }: { children?: ReactNode }) {
         <nav className="mt-6 flex flex-col gap-2.5">
           {navLinks.map((link) => {
             const Icon = link.icon
-            const isActive = link.end ? currentPath === link.to : currentPath.startsWith(link.to)
+            const isActive = link.end
+              ? currentPath === link.to
+              : currentPath.startsWith(link.to)
             return (
               <Link
                 key={link.to}
@@ -62,25 +87,34 @@ export function SuperadminShell({ children }: { children?: ReactNode }) {
         </nav>
       </div>
 
-      <div className="space-y-3">
-        <div className="flex items-center gap-3 rounded-[20px] bg-[#FDFCF7] p-3 shadow-[0_8px_24px_rgba(65,65,65,0.08)]">
+      <div>
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={openAccountModal}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              openAccountModal()
+            }
+          }}
+          title="Superadmin account settings"
+          aria-label="Open superadmin account management"
+          className="flex items-center gap-3 rounded-[20px] bg-[#FDFCF7] p-3 shadow-[0_8px_24px_rgba(65,65,65,0.08)] cursor-pointer border border-transparent transition-all select-none hover:bg-[#FAF9F0] hover:border-border"
+        >
           <div className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-full bg-linear-to-b from-[#C9E752] to-positive text-xs font-bold text-white">
             {userInitials}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[14px] font-bold leading-[1.3] text-foreground">{displayName}</p>
-            <p className="text-xs leading-[1.4] text-brand-700">Superadmin</p>
+            <p className="truncate text-[14px] font-bold leading-[1.3] text-foreground">
+              {displayName}
+            </p>
+            <p className="truncate text-[11px] leading-[1.4] text-text-email">
+              {user?.email || 'Superadmin'}
+            </p>
           </div>
+          <ChevronUp className="h-4 w-4 shrink-0 text-text-email" />
         </div>
-
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-white text-xs font-semibold text-foreground transition-colors hover:bg-[#FAF9F5] cursor-pointer"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          Sign out
-        </button>
       </div>
     </div>
   )
@@ -103,11 +137,24 @@ export function SuperadminShell({ children }: { children?: ReactNode }) {
           </button>
           <img src={saganaLogo} alt="Sagana" className="h-6 w-auto" />
         </div>
+
+        <button
+          type="button"
+          onClick={openAccountModal}
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-b from-[#C9E752] to-positive text-xs font-bold text-white cursor-pointer"
+          aria-label="Open superadmin account management"
+        >
+          {userInitials}
+        </button>
       </header>
 
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/40" onClick={closeSidebar} aria-hidden="true" />
+          <div
+            className="fixed inset-0 bg-black/40"
+            onClick={closeSidebar}
+            aria-hidden="true"
+          />
           <div className="relative z-50 h-full w-72 max-w-[80vw] bg-background shadow-2xl">
             <button
               type="button"
@@ -130,6 +177,11 @@ export function SuperadminShell({ children }: { children?: ReactNode }) {
           </div>
         </main>
       </div>
+
+      <SuperadminAccountModal
+        isOpen={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+      />
     </div>
   )
 }

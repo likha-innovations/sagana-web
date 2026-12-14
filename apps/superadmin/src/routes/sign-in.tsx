@@ -12,7 +12,7 @@ const logger = createLogger('SuperadminSignIn')
 
 export function SignInPage() {
   const navigate = useNavigate()
-  const { signIn, isLoaded, isSignedIn } = useAuthContext()
+  const { signIn, isLoaded, isSignedIn, role } = useAuthContext()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,7 +21,7 @@ export function SignInPage() {
   const [keepSignedIn, setKeepSignedIn] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  if (isLoaded && isSignedIn) {
+  if (isLoaded && isSignedIn && role === 'superadmin') {
     return <Navigate to="/superadmin" replace />
   }
 
