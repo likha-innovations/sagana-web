@@ -5,7 +5,12 @@ import {
   Cpu,
   Clock,
 } from 'lucide-react'
-import type { DashboardData } from '@/types/dashboard'
+import { api } from '@sagana/shared/api/client'
+import type {
+  DashboardData,
+  MethaneEmissionsData,
+  MethaneEmissionsSummary,
+} from '@/types/dashboard'
 import type { KpiCardProps } from '@/components/dashboard/kpi-card'
 import type { ActiveBatchPhase } from '@/components/dashboard/active-batches-chart'
 import type { UserStatusSegment } from '@/components/dashboard/user-status-chart'
@@ -13,7 +18,6 @@ import type { BatchRow } from '@/components/dashboard/recent-batches-table'
 import {
   type CompostBatch,
   getBatchPhase,
-  getBatchStartedBy,
   getDaysComposting,
   formatBatchDate,
 } from '@/types/batch'
@@ -27,12 +31,32 @@ const logger = createLogger('Dashboard')
 import { fetchOperatorStatsAsOf, operatorApi } from './operator.api'
 import type { OperatorAccount, OperatorStatsData } from '@/types/operator'
 
+export type { MethaneEmissionsSummary, MethaneEmissionsData }
+
+function formatExactNumber(value: number): string {
+  if (!Number.isFinite(value)) return '0'
+  return Number(value.toFixed(4)).toString()
+}
+
+function extractMethaneSummary(
+  input?: MethaneEmissionsSummary | MethaneEmissionsData | null
+): { summary: MethaneEmissionsSummary | null; data: MethaneEmissionsData | null } {
+  if (!input) return { summary: null, data: null }
+  if ('summary' in input) {
+    return { summary: input.summary, data: input }
+  }
+  return { summary: input, data: null }
+}
+
 export function computeDashboardData(
   machineStats: MachineStatsData,
   operatorStats: OperatorStatsData,
   batches: CompostBatch[],
-  dateRange = 'all'
+  dateRange = 'all',
+  methaneInput?: MethaneEmissionsSummary | MethaneEmissionsData | null
 ): DashboardData {
+  const { summary: methaneSummary, data: methaneData } =
+    extractMethaneSummary(methaneInput)
   const scopedBatches =
     dateRange && dateRange !== 'all'
       ? batches.filter((b) => isDateInRange(b.startDate, dateRange))
@@ -50,7 +74,9 @@ export function computeDashboardData(
     (sum, b) => sum + (b.finalWeight ?? 0),
     0
   )
-  const avoidedMethane = totalWaste * 0.5
+  const avoidedMethane = methaneSummary ? methaneSummary.avoidedCo2eKg : 0
+  const avoidedCh4 = methaneSummary ? methaneSummary.avoidedCh4Kg : 0
+  const avoidedCh4Label = `${formatExactNumber(avoidedCh4)} kg CH₄`
 
   const avgDays =
     completedBatches.length > 0
@@ -83,12 +109,10 @@ export function computeDashboardData(
     },
     {
       label: 'Estimated avoided methane',
-      value:
-        avoidedMethane % 1 === 0
-          ? avoidedMethane.toFixed(0)
-          : avoidedMethane.toFixed(1),
-      unit: 'CO₂',
-      delta: `${(avoidedMethane * 0.1).toFixed(1)}t est.`,
+      value: formatExactNumber(avoidedMethane),
+      unit: 'kg CO₂e',
+      delta: avoidedCh4Label,
+      subtitle: avoidedCh4Label,
       deltaTone: 'good',
       icon: Wind,
     },
@@ -147,7 +171,6 @@ export function computeDashboardData(
     .slice(0, 5)
     .map((b) => ({
       id: b.id,
-      account: getBatchStartedBy(b),
       barangay: operatorStats.barangayName !== 'Unknown' ? operatorStats.barangayName : 'Assigned Barangay',
       machine: b.machineName || 'Machine',
       weight: `${b.totalWeight} kg`,
@@ -165,6 +188,43 @@ export function computeDashboardData(
       operatorStats.barangayName && operatorStats.barangayName !== 'Unknown'
         ? operatorStats.barangayName
         : undefined,
+    methaneData,
+  }
+}
+
+async function fetchMethaneData(
+  dateRange = 'all'
+): Promise<MethaneEmissionsData | null> {
+  try {
+    const resolved = resolveDateRange(dateRange)
+    const search = new URLSearchParams()
+    if (resolved) {
+      search.set('startDate', resolved.start.toISOString())
+      search.set('endDate', resolved.end.toISOString())
+    }
+    const qs = search.toString()
+    const raw = await api.get<Partial<MethaneEmissionsData>>(
+      `/emissions/methane${qs ? `?${qs}` : ''}`
+    )
+    if (!raw?.summary || typeof raw.summary.avoidedCo2eKg !== 'number') {
+      return null
+    }
+    return {
+      barangayId: raw.barangayId ?? null,
+      baseline: raw.baseline ?? 'managed_landfill',
+      methodology: raw.methodology ?? null,
+      summary: {
+        batchCount: raw.summary.batchCount ?? 0,
+        totalGreensKg: raw.summary.totalGreensKg ?? 0,
+        totalFeedstockKg: raw.summary.totalFeedstockKg ?? 0,
+        avoidedCh4Kg: raw.summary.avoidedCh4Kg ?? 0,
+        avoidedCo2eKg: raw.summary.avoidedCo2eKg,
+      },
+      batches: Array.isArray(raw.batches) ? raw.batches : [],
+    }
+  } catch (err) {
+    logger.warn('Failed to fetch methane emissions summary:', err)
+    return null
   }
 }
 
@@ -172,34 +232,42 @@ export async function fetchDashboardData(dateRange = 'all'): Promise<DashboardDa
   const resolved = resolveDateRange(dateRange)
   const asOf = resolved?.end
 
-  const [machineStats, operatorStats, rawBatches, operators] = await Promise.all([
-    fetchMachineStatsAsOf(asOf).catch((err) => {
-      logger.warn('Failed to fetch machine stats:', err)
-      return { registered: 0, online: 0, offline: 0 }
-    }),
-    fetchOperatorStatsAsOf(asOf).catch((err) => {
-      logger.warn('Failed to fetch operator stats:', err)
-      return {
-        total: 0,
-        active: 0,
-        inactive: 0,
-        barangayCode: '',
-        barangayName: '',
-      }
-    }),
-    batchApi.list().catch((err) => {
-      logger.warn('Failed to fetch batches:', err)
-      return []
-    }),
-    operatorApi
-      .list()
-      .then((res) => (Array.isArray(res) ? res : []))
-      .catch((err) => {
-        logger.warn('Failed to fetch operators for recent batches:', err)
-        return [] as OperatorAccount[]
+  const [machineStats, operatorStats, rawBatches, operators, methaneData] =
+    await Promise.all([
+      fetchMachineStatsAsOf(asOf).catch((err) => {
+        logger.warn('Failed to fetch machine stats:', err)
+        return { registered: 0, online: 0, offline: 0 }
       }),
-  ])
+      fetchOperatorStatsAsOf(asOf).catch((err) => {
+        logger.warn('Failed to fetch operator stats:', err)
+        return {
+          total: 0,
+          active: 0,
+          inactive: 0,
+          barangayCode: '',
+          barangayName: '',
+        }
+      }),
+      batchApi.list().catch((err) => {
+        logger.warn('Failed to fetch batches:', err)
+        return []
+      }),
+      operatorApi
+        .list()
+        .then((res) => (Array.isArray(res) ? res : []))
+        .catch((err) => {
+          logger.warn('Failed to fetch operators for recent batches:', err)
+          return [] as OperatorAccount[]
+        }),
+      fetchMethaneData(dateRange),
+    ])
 
   const batches = applyOperatorNamesToBatches(rawBatches, operators)
-  return computeDashboardData(machineStats, operatorStats, batches, dateRange)
+  return computeDashboardData(
+    machineStats,
+    operatorStats,
+    batches,
+    dateRange,
+    methaneData
+  )
 }

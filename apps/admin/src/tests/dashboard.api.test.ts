@@ -1,4 +1,5 @@
-import { computeDashboardData } from '@/api/dashboard.api'
+import { computeDashboardData, fetchDashboardData } from '@/api/dashboard.api'
+import { api } from '@sagana/shared/api/client'
 import { DATE_RANGE_OPTIONS, formatDateRangeLabel, resolveDateRange } from '@sagana/shared/lib/date-range'
 import {
   buildDashboardKpiPdfRows,
@@ -89,11 +90,12 @@ describe('dashboard.api', () => {
       { name: 'Suspended', value: 1, color: '#DCDBD5' },
     ])
 
-    // Recent batches: 1 completed batch using id, completionDate, and resolved operator name
+    // Recent batches: 1 completed batch using id, machine, and completionDate
     expect(data.recentBatches).toHaveLength(1)
     expect(data.recentBatches[0].id).toBe('CB2609QC002')
-    expect(data.recentBatches[0].account).toBe('Maria Santos')
+    expect(data.recentBatches[0].machine).toBe('Machine 2')
     expect(data.recentBatches[0].completed).toBe('Sep 20, 2026')
+    expect('account' in data.recentBatches[0]).toBe(false)
   })
 
   it('sorts completed recent batches descending by completionDate and does not count missing finalWeight as compost produced', () => {
@@ -181,7 +183,7 @@ describe('dashboard.api', () => {
     const kpiRows = buildDashboardKpiPdfRows(emptyMonth.kpis)
     expect(kpiRows.every((row) => row[3] === 'No Data')).toBe(true)
     const methaneRow = kpiRows.find((row) => row[0] === 'Estimated avoided methane')
-    expect(methaneRow?.[1]).toBe('0 CO2')
+    expect(methaneRow?.[1]).toBe('0 kg CO2e')
 
     const { rows: phaseRows } = buildShareDistributionPdfRows(
       emptyMonth.phaseData,
@@ -194,5 +196,75 @@ describe('dashboard.api', () => {
       'Total Operator Accounts'
     )
     expect(operatorRows[operatorRows.length - 1]).toEqual(['Total Operator Accounts', '0', '0.0%'])
+  })
+
+  it('uses exact backend /emissions/methane calculation data for Estimated avoided methane in fetchDashboardData', async () => {
+    const mockMethanePayload = {
+      barangayId: 'brgy_176',
+      baseline: 'managed_landfill',
+      methodology: {
+        standard: 'IPCC 2006 Volume 5 (Waste) Tier 1 / AR6 GWP100',
+        parameters: {
+          doc: 0.15,
+          docf: 0.5,
+          mcf: 1,
+          f: 0.5,
+          molecularWeightRatio: 1.3333,
+          ox: 0.1,
+          efLandfill: 0.045,
+          efCompost: 0.004,
+          netCh4Factor: 0.041,
+          gwp100: 27.2,
+          netCo2eFactor: 1.1152,
+        },
+      },
+      summary: {
+        batchCount: 2,
+        totalGreensKg: 50,
+        totalFeedstockKg: 75,
+        avoidedCh4Kg: 2.05,
+        avoidedCo2eKg: 55.76,
+      },
+      batches: [
+        {
+          batchId: 'CB2610QC001',
+          machineId: 'm-1',
+          machineName: 'Machine 1',
+          barangayId: 'brgy_176',
+          status: 'active',
+          startDate: '2026-10-01T00:00:00Z',
+          completionDate: null,
+          greensWeightKg: 50,
+          totalWeightKg: 75,
+          avoidedCh4Kg: 2.05,
+          avoidedCo2eKg: 55.76,
+        },
+      ],
+    }
+
+    jest.mocked(api.get).mockImplementation(async (endpoint: string) => {
+      if (endpoint.startsWith('/emissions/methane')) {
+        return mockMethanePayload
+      }
+      if (endpoint === '/operators') return []
+      if (endpoint === '/machines') return []
+      if (endpoint === '/batches') return []
+      if (endpoint === '/barangays/code') return { code: 'ABC123' }
+      return []
+    })
+
+    const data = await fetchDashboardData('custom:2026-10-01_2026-10-31')
+    const methaneCall = jest
+      .mocked(api.get)
+      .mock.calls.find(([url]) => url.startsWith('/emissions/methane'))
+    expect(methaneCall?.[0]).toContain('startDate=')
+    expect(methaneCall?.[0]).toContain('endDate=')
+
+    const methaneKpi = data.kpis.find((k) => k.label === 'Estimated avoided methane')
+    expect(methaneKpi?.value).toBe('55.76')
+    expect(methaneKpi?.unit).toBe('kg CO₂e')
+    expect(methaneKpi?.delta).toBe('2.05 kg CH₄')
+    expect(methaneKpi?.subtitle).toBe('2.05 kg CH₄')
+    expect(data.methaneData).toEqual(mockMethanePayload)
   })
 })

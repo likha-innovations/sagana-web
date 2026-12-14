@@ -1,11 +1,10 @@
 import { Skeleton } from '@sagana/ui'
 import {
   getMachineCurrentBatch,
-  getMachineRegisteredBy,
   isMachineOnline,
   type Machine,
 } from '@/types/machine'
-import { formatDate, getInitials } from '@sagana/shared/lib/utils'
+import { formatDate } from '@sagana/shared/lib/utils'
 
 interface MachinesTableProps {
   machines: Machine[]
@@ -17,12 +16,11 @@ interface MachinesTableProps {
 }
 
 const MACHINE_COLUMNS = [
-  { label: 'Machine ID', widthClass: 'w-[13%]' },
-  { label: 'Machine Name', widthClass: 'w-[24%]' },
-  { label: 'Registered by', widthClass: 'w-[17%]' },
-  { label: 'Connection status', widthClass: 'w-[16%]' },
-  { label: 'Current batch', widthClass: 'w-[16%]' },
-  { label: 'Date registered', widthClass: 'w-[14%]' },
+  { label: 'Machine ID', widthClass: 'w-[15%]' },
+  { label: 'Machine Name', widthClass: 'w-[28%]' },
+  { label: 'Connection status', widthClass: 'w-[19%]' },
+  { label: 'Current batch', widthClass: 'w-[20%]' },
+  { label: 'Date registered', widthClass: 'w-[18%]' },
 ] as const
 
 export function MachinesTable({
@@ -70,7 +68,6 @@ export function MachinesTable({
                 <tr key={i} className="min-h-14.5" role="status" aria-label="Loading row">
                   <td className="py-3"><Skeleton className="h-4 w-16 rounded" /></td>
                   <td className="py-3"><Skeleton className="h-4 w-28 rounded" /></td>
-                  <td className="py-3"><div className="flex items-center gap-3"><Skeleton className="h-9 w-9 rounded-full" /><Skeleton className="h-4 w-24 rounded" /></div></td>
                   <td className="py-3"><Skeleton className="h-6 w-16 rounded-full" /></td>
                   <td className="py-3"><Skeleton className="h-4 w-32 rounded" /></td>
                   <td className="py-3"><Skeleton className="h-4 w-20 rounded" /></td>
@@ -114,7 +111,6 @@ export function MachinesTable({
       <div className="flex flex-col gap-3 sm:hidden">
         {machines.map((machine) => {
           const isOnline = isMachineOnline(machine)
-          const registeredBy = getMachineRegisteredBy(machine)
           const currentBatch = getMachineCurrentBatch(machine)
           const dateRegistered = formatDate(machine.createdAt)
           return (
@@ -135,12 +131,6 @@ export function MachinesTable({
               </div>
               <div className="flex flex-col gap-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-text-email">Registered by</span>
-                  <span className={`truncate ml-4 text-right ${registeredBy === '—' ? 'text-text-email' : 'text-foreground'}`}>
-                    {registeredBy}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
                   <span className="text-text-email">Current batch</span>
                   <span className="text-foreground truncate ml-4 text-right">{currentBatch?.stage || '—'}</span>
                 </div>
@@ -160,25 +150,12 @@ export function MachinesTable({
           <tbody className="divide-y divide-border">
             {machines.map((machine) => {
               const isOnline = isMachineOnline(machine)
-              const registeredBy = getMachineRegisteredBy(machine)
-              const hasRegisteredBy = registeredBy !== '—'
-              const registeredInitials = hasRegisteredBy ? getInitials(registeredBy, 'OP') : ''
               const currentBatch = getMachineCurrentBatch(machine)
               const dateRegistered = formatDate(machine.createdAt)
               return (
                 <tr key={machine.id} onClick={() => onView?.(machine)} className="min-h-14.5 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
                   <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{machine.id}</span></td>
                   <td className="py-3 pr-3"><span className="block truncate text-xs font-normal leading-[140%] text-foreground">{machine.name}</span></td>
-                  <td className="py-3 pr-3">
-                    {hasRegisteredBy ? (
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-normal leading-none text-brand-700">{registeredInitials}</div>
-                        <span className="truncate text-xs font-normal leading-[140%] text-foreground">{registeredBy}</span>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-text-email">—</span>
-                    )}
-                  </td>
                   <td className="py-3 pr-3">
                     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${isOnline ? 'bg-[#E4F4D6] text-[#3D7826]' : 'bg-[#FFEAEB] text-[#D92D20]'}`}>
                       {isOnline ? 'Online' : 'Offline'}

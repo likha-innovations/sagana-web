@@ -3,7 +3,6 @@ import {
   type CompostBatch,
   type BatchPhase,
   getBatchPhase,
-  getBatchStartedBy,
   getDaysComposting,
   formatBatchDate,
 } from '@/types/batch'
@@ -32,13 +31,12 @@ function getStatusBadgeClasses(status: BatchPhase) {
 }
 
 const BATCH_COLUMNS = [
-  { label: 'Batch ID', widthClass: 'w-[14%]' },
-  { label: 'Started by', widthClass: 'w-[13%]' },
-  { label: 'Machine', widthClass: 'w-[22%]' },
-  { label: 'Status', widthClass: 'w-[13%]' },
-  { label: 'Feedstock weight', widthClass: 'w-[14%]' },
-  { label: 'Started on', widthClass: 'w-[12%]' },
-  { label: 'Days composting', widthClass: 'w-[12%]' },
+  { label: 'Batch ID', widthClass: 'w-[16%]' },
+  { label: 'Machine', widthClass: 'w-[25%]' },
+  { label: 'Status', widthClass: 'w-[15%]' },
+  { label: 'Feedstock weight', widthClass: 'w-[16%]' },
+  { label: 'Started on', widthClass: 'w-[14%]' },
+  { label: 'Days composting', widthClass: 'w-[14%]' },
 ] as const
 
 export function CompostBatchesTable({
@@ -85,7 +83,6 @@ export function CompostBatchesTable({
               {Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i} className="h-13.5" role="status" aria-label="Loading row">
                   <td className="py-2.5"><Skeleton className="h-4 w-20 rounded" /></td>
-                  <td className="py-2.5"><Skeleton className="h-4 w-28 rounded" /></td>
                   <td className="py-2.5"><Skeleton className="h-4 w-24 rounded" /></td>
                   <td className="py-2.5"><Skeleton className="h-6 w-20 rounded-full" /></td>
                   <td className="py-2.5"><Skeleton className="h-4 w-16 rounded" /></td>
@@ -133,7 +130,6 @@ export function CompostBatchesTable({
           const phase = getBatchPhase(batch)
           const days = getDaysComposting(batch)
           const startedOn = formatBatchDate(batch.startDate)
-          const startedBy = getBatchStartedBy(batch)
 
           return (
             <button
@@ -149,12 +145,6 @@ export function CompostBatchesTable({
                 </span>
               </div>
               <div className="flex flex-col gap-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-text-email">Started by</span>
-                  <span className={`truncate ml-4 text-right ${startedBy === '—' ? 'text-text-email' : 'text-foreground'}`}>
-                    {startedBy}
-                  </span>
-                </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-email">Machine</span>
                   <span className="text-foreground truncate ml-4 text-right">{batch.machineName || 'Unknown Machine'}</span>
@@ -185,12 +175,10 @@ export function CompostBatchesTable({
               const phase = getBatchPhase(batch)
               const days = getDaysComposting(batch)
               const startedOn = formatBatchDate(batch.startDate)
-              const startedBy = getBatchStartedBy(batch)
 
               return (
                 <tr key={batch.id} onClick={() => onView?.(batch)} className="min-h-14.5 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer">
                   <td className="py-3 pr-3"><span className="text-xs font-semibold leading-[140%] text-foreground">{batch.id}</span></td>
-                  <td className="py-3 pr-3"><span className={`block truncate text-xs font-normal leading-[140%] ${startedBy === '—' ? 'text-text-email' : 'text-foreground'}`}>{startedBy}</span></td>
                   <td className="py-3 pr-3"><span className="block truncate text-xs font-normal leading-[140%] text-foreground">{batch.machineName || 'Unknown Machine'}</span></td>
                   <td className="py-3 pr-3">
                     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${getStatusBadgeClasses(phase)}`}>{phase}</span>

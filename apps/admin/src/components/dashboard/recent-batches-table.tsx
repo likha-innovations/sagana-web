@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 
 export type BatchRow = {
     id: string
-    account: string
     barangay: string
     machine: string
     weight: string
@@ -17,13 +16,12 @@ type RecentBatchesTableProps = {
 }
 
 const columns = [
-    { label: 'Batch ID', width: 'w-[19%]', align: 'text-left' },
-    { label: 'Account', width: 'w-[18%]', align: 'text-left' },
-    { label: 'Barangay', width: 'w-[14%]', align: 'text-left' },
-    { label: 'Machine', width: 'w-[18%]', align: 'text-left' },
-    { label: 'Feedstock weight', width: 'w-[11%]', align: 'text-left' },
-    { label: 'Days to stabilization', width: 'w-[11%]', align: 'text-left' },
-    { label: 'Completed', width: 'w-[9%]', align: 'text-right' },
+    { label: 'Batch ID', width: 'w-[21%]', align: 'text-left' },
+    { label: 'Barangay', width: 'w-[18%]', align: 'text-left' },
+    { label: 'Machine', width: 'w-[23%]', align: 'text-left' },
+    { label: 'Feedstock weight', width: 'w-[14%]', align: 'text-left' },
+    { label: 'Days to stabilization', width: 'w-[13%]', align: 'text-left' },
+    { label: 'Completed', width: 'w-[11%]', align: 'text-right' },
 ] as const
 
 export function RecentBatchesTable({ rows, totalThisMonth, periodLabel }: RecentBatchesTableProps) {
@@ -57,10 +55,6 @@ export function RecentBatchesTable({ rows, totalThisMonth, periodLabel }: Recent
                             <div key={r.id} className="rounded-2xl border border-border bg-white p-4">
                                 <p className="text-sm font-semibold text-foreground truncate mb-3">{r.id}</p>
                                 <div className="flex flex-col gap-1.5 text-xs">
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-text-email">Account</span>
-                                        <span className="text-foreground">{r.account}</span>
-                                    </div>
                                     <div className="flex items-center justify-between">
                                         <span className="text-text-email">Barangay</span>
                                         <span className="text-foreground">{r.barangay}</span>
@@ -106,7 +100,7 @@ export function RecentBatchesTable({ rows, totalThisMonth, periodLabel }: Recent
                             {rows.length === 0 ? (
                                 <tr>
                                     <td
-                                        colSpan={7}
+                                        colSpan={6}
                                         className="py-6 text-center text-xs text-muted-foreground"
                                     >
                                         No recently completed batches found.
@@ -119,7 +113,6 @@ export function RecentBatchesTable({ rows, totalThisMonth, periodLabel }: Recent
                                         className="border-b border-border last:border-0 hover:bg-[#FAF9F5]/80 transition-colors"
                                     >
                                         <td className="whitespace-nowrap py-3 pr-4 font-medium text-foreground truncate">{r.id}</td>
-                                        <td className="whitespace-nowrap py-3 pr-4 font-medium text-foreground truncate">{r.account}</td>
                                         <td className="whitespace-nowrap py-3 pr-4 font-medium text-foreground truncate">{r.barangay}</td>
                                         <td className="whitespace-nowrap py-3 pr-4 font-medium text-foreground truncate">{r.machine}</td>
                                         <td className="whitespace-nowrap py-3 pr-4 font-medium text-foreground">{r.weight}</td>

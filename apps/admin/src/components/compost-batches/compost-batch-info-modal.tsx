@@ -427,7 +427,13 @@ export function CompostBatchInfoModal({
                       tickFormatter={(val: number) => `${val.toFixed(0)}°`}
                     />
                     <Tooltip
-                      content={({ active, payload }) => {
+                      content={({
+                        active,
+                        payload,
+                      }: {
+                        active?: boolean
+                        payload?: ReadonlyArray<{ payload?: unknown }>
+                      }) => {
                         if (!active || !payload || payload.length === 0) return null
                         const point = payload[0]?.payload as BatchTempChartPoint | undefined
                         if (!point) return null
