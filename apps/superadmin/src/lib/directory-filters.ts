@@ -1,0 +1,198 @@
+import type { AdminSortField, BarangaySortField, SortDirection } from '@/components/directory-tables'
+import { isDateInSuperadminRange } from '@/lib/date-range'
+import { getAdminDisplayName, type AdminAccount, type BarangayOption } from '@/types/admin'
+
+export interface AdminFilterCriteria {
+  search: string
+  status: string
+  barangayId: string
+  dateRange: string
+}
+
+export interface AdminSummaryCounts {
+  total: number
+  active: number
+  suspended: number
+}
+
+export function filterAdminsForSummary(
+  admins: AdminAccount[],
+  { search, status, barangayId, dateRange }: AdminFilterCriteria
+): AdminAccount[] {
+  const q = search.trim().toLowerCase()
+  return admins.filter((admin) => {
+    const name = getAdminDisplayName(admin).toLowerCase()
+    const matchesSearch =
+      !q || name.includes(q) || admin.id.toLowerCase().includes(q)
+
+    const matchesBarangay =
+      !barangayId || barangayId === 'all' || admin.barangayId === barangayId
+
+    const matchesDate = isDateInSuperadminRange(admin.createdAt, dateRange)
+
+    const isSuspended = admin.status === 'suspended'
+    const matchesStatus =
+      status === 'all' ||
+      (status === 'suspended' ? isSuspended : !isSuspended)
+
+    return matchesSearch && matchesBarangay && matchesDate && matchesStatus
+  })
+}
+
+export function computeAdminSummaryCounts(
+  admins: AdminAccount[],
+  criteria: AdminFilterCriteria
+): AdminSummaryCounts {
+  const scoped = filterAdminsForSummary(admins, criteria)
+  const suspended = scoped.filter((a) => a.status === 'suspended').length
+  const active = scoped.length - suspended
+  return {
+    total: scoped.length,
+    active,
+    suspended,
+  }
+}
+
+export function filterAdminsForTable(
+  admins: AdminAccount[],
+  criteria: AdminFilterCriteria
+): AdminAccount[] {
+  const q = criteria.search.trim().toLowerCase()
+  return admins.filter((admin) => {
+    const name = getAdminDisplayName(admin).toLowerCase()
+    const matchesSearch =
+      !q || name.includes(q) || admin.id.toLowerCase().includes(q)
+
+    const matchesBarangay =
+      !criteria.barangayId ||
+      criteria.barangayId === 'all' ||
+      admin.barangayId === criteria.barangayId
+
+    const matchesDate = isDateInSuperadminRange(admin.createdAt, criteria.dateRange)
+
+    const isSuspended = admin.status === 'suspended'
+    const matchesStatus =
+      criteria.status === 'all'
+        ? !isSuspended
+        : criteria.status === 'suspended'
+          ? isSuspended
+          : !isSuspended
+
+    return matchesSearch && matchesBarangay && matchesDate && matchesStatus
+  })
+}
+
+export function sortAdmins(
+  admins: AdminAccount[],
+  field: AdminSortField,
+  direction: SortDirection
+): AdminAccount[] {
+  const copy = [...admins]
+  const factor = direction === 'asc' ? 1 : -1
+
+  copy.sort((a, b) => {
+    let cmp = 0
+    switch (field) {
+      case 'id':
+        cmp = a.id.localeCompare(b.id)
+        break
+      case 'name':
+        cmp = getAdminDisplayName(a).localeCompare(getAdminDisplayName(b))
+        break
+      case 'status':
+        cmp = (a.status || '').localeCompare(b.status || '')
+        break
+      case 'email':
+        cmp = a.email.localeCompare(b.email)
+        break
+      case 'createdAt':
+        cmp =
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        break
+    }
+    return cmp * factor
+  })
+
+  return copy
+}
+
+export interface BarangayFilterCriteria {
+  search: string
+  status: string
+  dateRange: string
+}
+
+export interface BarangaySummaryCounts {
+  total: number
+  active: number
+  inactive: number
+}
+
+export function filterBarangays(
+  barangays: BarangayOption[],
+  { search, status, dateRange }: BarangayFilterCriteria
+): BarangayOption[] {
+  const q = search.trim().toLowerCase()
+  return barangays.filter((b) => {
+    const matchesSearch =
+      !q ||
+      b.name.toLowerCase().includes(q) ||
+      b.id.toLowerCase().includes(q)
+
+    const normalizedStatus = (b.status ?? 'active').toLowerCase()
+    const matchesStatus = status === 'all' || normalizedStatus === status
+
+    const matchesDate =
+      !dateRange || dateRange === 'all'
+        ? true
+        : isDateInSuperadminRange(b.createdAt, dateRange)
+
+    return matchesSearch && matchesStatus && matchesDate
+  })
+}
+
+export function computeBarangaySummaryCounts(
+  barangays: BarangayOption[],
+  criteria: BarangayFilterCriteria
+): BarangaySummaryCounts {
+  const scoped = filterBarangays(barangays, criteria)
+  const active = scoped.filter((b) => (b.status ?? 'active') === 'active').length
+  return {
+    total: scoped.length,
+    active,
+    inactive: scoped.length - active,
+  }
+}
+
+export function sortBarangays(
+  barangays: BarangayOption[],
+  field: BarangaySortField,
+  direction: SortDirection
+): BarangayOption[] {
+  const copy = [...barangays]
+  const factor = direction === 'asc' ? 1 : -1
+
+  copy.sort((a, b) => {
+    let cmp = 0
+    switch (field) {
+      case 'id':
+        cmp = a.id.localeCompare(b.id, undefined, { numeric: true })
+        break
+      case 'name':
+        cmp = a.name.localeCompare(b.name, undefined, { numeric: true })
+        break
+      case 'status':
+        cmp = (a.status ?? 'active').localeCompare(b.status ?? 'active')
+        break
+      case 'createdAt': {
+        const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0
+        const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0
+        cmp = tA - tB
+        break
+      }
+    }
+    return cmp * factor
+  })
+
+  return copy
+}
