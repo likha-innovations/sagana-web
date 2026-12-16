@@ -1,6 +1,16 @@
 import { downloadCsv } from '@sagana/shared/lib/csv-utils'
 import { formatDate } from '@sagana/shared/lib/utils'
-import { getAdminDisplayName, type AdminAccount, type BarangayOption } from '@/types/admin'
+import {
+  getAdminDisplayName,
+  getMachineAllocatedByName,
+  getMachineDisplayName,
+  getMachineRegisteredByName,
+  isMachineAllocated,
+  type AdminAccount,
+  type BarangayOption,
+  type SuperadminMachine,
+  type SuperadminMachineBatch,
+} from '@/types/admin'
 import {
   exportTablePdf,
   formatPdfDateRange,
@@ -181,4 +191,212 @@ export function exportBarangaysCsv({
   ])
 
   downloadCsv(`barangays-${getTimestampSuffix()}`, headers, rows)
+}
+
+export interface ExportMachinesOptions {
+  machines: SuperadminMachine[]
+  barangayLabel?: string
+  status?: string
+  dateRange?: string
+  search?: string
+  barangayNameById?: Map<string, string>
+}
+
+const MACHINE_PDF_COLUMNS: PdfTableColumn[] = [
+  { header: 'Machine ID', width: 32 },
+  { header: 'MAC Address', width: 38 },
+  { header: 'Barangay ID', width: 26 },
+  { header: 'Barangay Allocation', width: 36 },
+  { header: 'Status', width: 24 },
+  { header: 'Date Created', width: 22 },
+]
+
+function resolveExportBarangayLabel(
+  machine: SuperadminMachine,
+  barangayNameById?: Map<string, string>
+): string {
+  if (!isMachineAllocated(machine)) return 'Unallocated'
+  const id = machine.barangayId?.trim() || ''
+  return machine.barangay?.name || barangayNameById?.get(id) || id
+}
+
+export function buildMachineExportRows(
+  machines: SuperadminMachine[],
+  barangayNameById?: Map<string, string>
+): string[][] {
+  return machines.map((m) => [
+    m.id,
+    m.macAddress,
+    m.barangayId?.trim() || '--',
+    resolveExportBarangayLabel(m, barangayNameById),
+    isMachineAllocated(m) ? 'Allocated' : 'Unallocated',
+    formatDate(m.createdAt),
+  ])
+}
+
+export function exportMachinesPdf({
+  machines,
+  barangayLabel = 'All Barangays',
+  status = 'all',
+  dateRange = 'all',
+  search = '',
+  barangayNameById,
+}: ExportMachinesOptions): void {
+  const allocatedCount = machines.filter((m) => isMachineAllocated(m)).length
+  const unallocatedCount = machines.length - allocatedCount
+  const searchLabel = search.trim() ? `"${search.trim()}"` : 'All Machines'
+
+  exportTablePdf({
+    title: 'Machines Report',
+    headerTitle: 'Machine Management Directory Report',
+    metadata: [
+      { label: 'Barangay Filter', value: barangayLabel },
+      { label: 'Date Range', value: formatPdfDateRange(dateRange) },
+      { label: 'Status Filter', value: formatPdfFilterLabel(status, 'All Status') },
+    ],
+    summary: `Summary: ${machines.length} matching machine${machines.length === 1 ? '' : 's'} (${allocatedCount} allocated, ${unallocatedCount} unallocated) • Scope: ${searchLabel}`,
+    columns: MACHINE_PDF_COLUMNS,
+    rows: buildMachineExportRows(machines, barangayNameById),
+    emptyMessage: 'No machines match the current filters',
+  })
+}
+
+export function exportMachinesCsv({
+  machines,
+  barangayLabel = 'All Barangays',
+  status = 'all',
+  dateRange = 'all',
+  search = '',
+  barangayNameById,
+}: ExportMachinesOptions): void {
+  const headers = [
+    'Machine ID',
+    'Machine MAC Address',
+    'Machine Name',
+    'Barangay ID',
+    'Barangay Allocation',
+    'Status',
+    'Date Created',
+    'Applied Status Filter',
+    'Applied Barangay Filter',
+    'Applied Date Range',
+    'Applied Search',
+  ]
+
+  const rows = machines.map((m) => [
+    m.id,
+    m.macAddress,
+    getMachineDisplayName(m),
+    m.barangayId?.trim() || '--',
+    resolveExportBarangayLabel(m, barangayNameById),
+    isMachineAllocated(m) ? 'Allocated' : 'Unallocated',
+    formatDate(m.createdAt),
+    formatPdfFilterLabel(status, 'All Status'),
+    barangayLabel,
+    formatPdfDateRange(dateRange),
+    search.trim() || 'None',
+  ])
+
+  downloadCsv(`machines-${getTimestampSuffix()}`, headers, rows)
+}
+
+export interface ExportSingleMachineOptions {
+  machine: SuperadminMachine
+  batches: SuperadminMachineBatch[]
+  barangayName?: string
+}
+
+const SINGLE_MACHINE_PDF_COLUMNS: PdfTableColumn[] = [
+  { header: 'Batch ID', width: 50 },
+  { header: 'Status', width: 42 },
+  { header: 'Date Started', width: 43 },
+  { header: 'Completed', width: 43 },
+]
+
+export function exportSingleMachinePdf({
+  machine,
+  batches,
+  barangayName,
+}: ExportSingleMachineOptions): void {
+  const allocated = isMachineAllocated(machine)
+  const allocationLabel = allocated
+    ? `${barangayName || machine.barangay?.name || machine.barangayId} (${machine.barangayId})`
+    : 'Not Allocated'
+
+  const rows = batches.map((b) => [
+    b.id,
+    b.completionDate || b.status?.toLowerCase() === 'completed'
+      ? 'Completed'
+      : 'In progress',
+    formatDate(b.startDate),
+    b.completionDate ? formatDate(b.completionDate) : '--',
+  ])
+
+  exportTablePdf({
+    title: `Machine ${machine.id} Report`,
+    headerTitle: 'Machine Details & Compost Batches Report',
+    metadata: [
+      { label: 'Machine ID', value: `${machine.id} (${machine.macAddress})` },
+      { label: 'Allocation', value: allocationLabel },
+      { label: 'Registered / Allocated By', value: `${getMachineRegisteredByName(machine)} / ${getMachineAllocatedByName(machine)}` },
+    ],
+    summary: `Machine Name: ${getMachineDisplayName(machine)} • Status: ${allocated ? 'Allocated' : 'Not Allocated'} • Created: ${formatDate(machine.createdAt)} • Batches: ${batches.length}`,
+    columns: SINGLE_MACHINE_PDF_COLUMNS,
+    rows,
+    emptyMessage: 'No compost batches recorded for this machine',
+  })
+}
+
+export function exportSingleMachineCsv({
+  machine,
+  batches,
+  barangayName,
+}: ExportSingleMachineOptions): void {
+  const allocated = isMachineAllocated(machine)
+  const allocationName = allocated
+    ? barangayName || machine.barangay?.name || machine.barangayId || '--'
+    : 'Not Allocated'
+
+  const headers = [
+    'Machine ID',
+    'Machine MAC Address',
+    'Machine Name',
+    'Status',
+    'Barangay ID',
+    'Barangay Allocation',
+    'Registered By',
+    'Allocated By',
+    'Date Created',
+    'Batch ID',
+    'Batch Status',
+    'Batch Start Date',
+    'Batch Completion Date',
+  ]
+
+  const baseFields = [
+    machine.id,
+    machine.macAddress,
+    getMachineDisplayName(machine),
+    allocated ? 'Allocated' : 'Not Allocated',
+    machine.barangayId?.trim() || '--',
+    allocationName,
+    getMachineRegisteredByName(machine),
+    getMachineAllocatedByName(machine),
+    formatDate(machine.createdAt),
+  ]
+
+  const rows =
+    batches.length > 0
+      ? batches.map((b) => [
+          ...baseFields,
+          b.id,
+          b.completionDate || b.status?.toLowerCase() === 'completed'
+            ? 'Completed'
+            : 'In progress',
+          formatDate(b.startDate),
+          b.completionDate ? formatDate(b.completionDate) : '--',
+        ])
+      : [[...baseFields, '--', '--', '--', '--']]
+
+  downloadCsv(`machine-${machine.id}-${getTimestampSuffix()}`, headers, rows)
 }

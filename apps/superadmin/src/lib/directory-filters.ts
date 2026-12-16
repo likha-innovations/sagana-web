@@ -1,6 +1,17 @@
-import type { AdminSortField, BarangaySortField, SortDirection } from '@/components/directory-tables'
+import type {
+  AdminSortField,
+  BarangaySortField,
+  MachineSortField,
+  SortDirection,
+} from '@/components/directory-tables'
 import { isDateInSuperadminRange } from '@/lib/date-range'
-import { getAdminDisplayName, type AdminAccount, type BarangayOption } from '@/types/admin'
+import {
+  getAdminDisplayName,
+  isMachineAllocated,
+  type AdminAccount,
+  type BarangayOption,
+  type SuperadminMachine,
+} from '@/types/admin'
 
 export interface AdminFilterCriteria {
   search: string
@@ -190,6 +201,119 @@ export function sortBarangays(
         cmp = tA - tB
         break
       }
+    }
+    return cmp * factor
+  })
+
+  return copy
+}
+
+export interface MachineFilterCriteria {
+  search: string
+  status: string
+  barangayId: string
+  dateRange: string
+}
+
+export interface MachineSummaryCounts {
+  total: number
+  allocated: number
+  unallocated: number
+}
+
+export function resolveMachineBarangayName(
+  machine: Pick<SuperadminMachine, 'barangayId' | 'barangay'>,
+  barangayNameById?: Map<string, string>
+): string {
+  if (!machine.barangayId?.trim()) return 'Unallocated'
+  return (
+    machine.barangay?.name ||
+    barangayNameById?.get(machine.barangayId) ||
+    machine.barangayId
+  )
+}
+
+export function filterMachines(
+  machines: SuperadminMachine[],
+  { search, status, barangayId, dateRange }: MachineFilterCriteria,
+  barangayNameById?: Map<string, string>
+): SuperadminMachine[] {
+  const q = search.trim().toLowerCase()
+  return machines.filter((machine) => {
+    const allocated = isMachineAllocated(machine)
+    const brgyId = machine.barangayId?.trim() || ''
+    const brgyName = allocated
+      ? resolveMachineBarangayName(machine, barangayNameById)
+      : ''
+
+    const matchesSearch =
+      !q ||
+      machine.id.toLowerCase().includes(q) ||
+      machine.macAddress.toLowerCase().includes(q) ||
+      brgyId.toLowerCase().includes(q) ||
+      brgyName.toLowerCase().includes(q)
+
+    const matchesStatus =
+      status === 'all' ||
+      (status === 'allocated' ? allocated : !allocated)
+
+    const matchesBarangay =
+      !barangayId || barangayId === 'all' || brgyId === barangayId
+
+    const matchesDate = isDateInSuperadminRange(machine.createdAt, dateRange)
+
+    return matchesSearch && matchesStatus && matchesBarangay && matchesDate
+  })
+}
+
+export function computeMachineSummaryCounts(
+  machines: SuperadminMachine[],
+  criteria: MachineFilterCriteria,
+  barangayNameById?: Map<string, string>
+): MachineSummaryCounts {
+  const scoped = filterMachines(machines, criteria, barangayNameById)
+  const allocated = scoped.filter((m) => isMachineAllocated(m)).length
+  return {
+    total: scoped.length,
+    allocated,
+    unallocated: scoped.length - allocated,
+  }
+}
+
+export function sortMachines(
+  machines: SuperadminMachine[],
+  field: MachineSortField,
+  direction: SortDirection,
+  barangayNameById?: Map<string, string>
+): SuperadminMachine[] {
+  const copy = [...machines]
+  const factor = direction === 'asc' ? 1 : -1
+
+  copy.sort((a, b) => {
+    let cmp = 0
+    switch (field) {
+      case 'id':
+        cmp = a.id.localeCompare(b.id, undefined, { numeric: true })
+        break
+      case 'macAddress':
+        cmp = a.macAddress.localeCompare(b.macAddress)
+        break
+      case 'barangay':
+        cmp = resolveMachineBarangayName(a, barangayNameById).localeCompare(
+          resolveMachineBarangayName(b, barangayNameById),
+          undefined,
+          { numeric: true }
+        )
+        break
+      case 'status':
+        cmp = (isMachineAllocated(a) ? 'Allocated' : 'Unallocated').localeCompare(
+          isMachineAllocated(b) ? 'Allocated' : 'Unallocated'
+        )
+        break
+      case 'createdAt':
+        cmp =
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        break
     }
     return cmp * factor
   })

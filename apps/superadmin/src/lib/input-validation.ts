@@ -29,3 +29,24 @@ export const SIMPLE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export function isValidEmail(email: string): boolean {
   return SIMPLE_EMAIL_REGEX.test(email.trim())
 }
+
+/**
+ * Strips spaces and emojis from MAC address inputs on typing and pasting.
+ */
+export function sanitizeMacAddressInput(value: string): string {
+  return stripEmoji(value).replace(/\s+/g, '')
+}
+
+const COLON_OR_DASH_MAC_REGEX = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/
+const COMPACT_HEX_MAC_REGEX = /^[0-9A-Fa-f]{12}$/
+
+export function isValidMacAddress(value: string): boolean {
+  const trimmed = value.trim()
+  return COLON_OR_DASH_MAC_REGEX.test(trimmed) || COMPACT_HEX_MAC_REGEX.test(trimmed)
+}
+
+export function normalizeMacAddress(value: string): string {
+  const hex = value.replace(/[^0-9A-Fa-f]/g, '').toUpperCase()
+  if (hex.length !== 12) return value.trim().toUpperCase()
+  return hex.match(/.{2}/g)?.join(':') ?? value.trim().toUpperCase()
+}

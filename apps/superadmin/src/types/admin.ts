@@ -96,14 +96,48 @@ export interface SuperadminAuditLog {
   } | null
 }
 
+export interface SuperadminUserRef {
+  id?: string
+  firstName?: string | null
+  lastName?: string | null
+  fullName?: string | null
+  email?: string | null
+}
+
 export interface SuperadminMachine {
   id: string
-  barangayId: string
+  barangayId?: string | null
   macAddress: string
-  name: string
+  name?: string | null
   status: string
+  wifiSsid?: string | null
   lastSeen?: string | null
   createdAt: string
+  removedAt?: string | null
+  registeredBy?: string | SuperadminUserRef | null
+  registeredByName?: string | null
+  allocatedBy?: string | SuperadminUserRef | null
+  allocatedByName?: string | null
+  barangay?: {
+    id: string
+    name: string
+  } | null
+}
+
+export interface SuperadminMachineBatch {
+  id: string
+  machineId: string
+  machineName?: string | null
+  status: string
+  startDate: string
+  completionDate?: string | null
+  totalWeight?: number
+  finalWeight?: number | null
+}
+
+export interface RegisterAndAllocateMachineInput {
+  macAddress: string
+  barangayId: string
 }
 
 export interface SuperadminOperator {
@@ -159,4 +193,47 @@ export function getOperatorDisplayName(
   const full = op.fullName?.trim()
   if (full) return full
   return op.email.split('@')[0] || 'Operator'
+}
+
+function resolveUserRefName(
+  ref?: string | SuperadminUserRef | null,
+  explicitName?: string | null
+): string | null {
+  if (explicitName?.trim()) return explicitName.trim()
+  if (!ref) return null
+  if (typeof ref === 'string') return ref.trim() || null
+  const joined = [ref.firstName, ref.lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' ')
+  if (joined) return joined
+  if (ref.fullName?.trim()) return ref.fullName.trim()
+  if (ref.email?.trim()) return ref.email.split('@')[0] || null
+  return null
+}
+
+export function isMachineAllocated(
+  machine: Pick<SuperadminMachine, 'barangayId'>
+): boolean {
+  return Boolean(machine.barangayId && machine.barangayId.trim())
+}
+
+export function getMachineDisplayName(
+  machine: Pick<SuperadminMachine, 'name'>
+): string {
+  const trimmed = machine.name?.trim()
+  return trimmed ? trimmed : '--'
+}
+
+export function getMachineRegisteredByName(
+  machine: Pick<SuperadminMachine, 'registeredBy' | 'registeredByName'>
+): string {
+  return resolveUserRefName(machine.registeredBy, machine.registeredByName) ?? '--'
+}
+
+export function getMachineAllocatedByName(
+  machine: Pick<SuperadminMachine, 'barangayId' | 'allocatedBy' | 'allocatedByName'>
+): string {
+  if (!isMachineAllocated(machine)) return '--'
+  return resolveUserRefName(machine.allocatedBy, machine.allocatedByName) ?? '--'
 }

@@ -8,9 +8,11 @@ import type {
   CreateBarangayInput,
   CreatedBarangayResult,
   DeleteAdminResult,
+  RegisterAndAllocateMachineInput,
   ResetAdminPasswordResult,
   SuperadminAuditLog,
   SuperadminMachine,
+  SuperadminMachineBatch,
   SuperadminOperator,
   UpdateAdminInput,
   UpdateBarangayInput,
@@ -21,6 +23,8 @@ const adminOverrides = new Map<string, Partial<AdminAccount>>()
 const barangayOverrides = new Map<string, Partial<BarangayOption>>()
 const deletedBarangayIds = new Set<string>()
 const createdBarangaysCache = new Map<string, BarangayOption>()
+const createdMachinesCache = new Map<string, SuperadminMachine>()
+const deletedMachineIds = new Set<string>()
 
 function isEndpointMissingError(err: unknown): boolean {
   return err instanceof ApiError && (err.statusCode === 404 || err.statusCode === 405)
@@ -54,6 +58,8 @@ export function clearSuperadminApiOverlaysForTests(): void {
   barangayOverrides.clear()
   deletedBarangayIds.clear()
   createdBarangaysCache.clear()
+  createdMachinesCache.clear()
+  deletedMachineIds.clear()
 }
 
 export const superadminApi = {
@@ -261,5 +267,94 @@ export const superadminApi = {
       `/operators?barangayId=${encodeURIComponent(barangayId)}`
     )
     return Array.isArray(res) ? res : []
+  },
+
+  listMachines: async (): Promise<SuperadminMachine[]> => {
+    const raw = await api.get<SuperadminMachine[]>('/machines')
+    const mergedById = new Map<string, SuperadminMachine>()
+
+    for (const item of Array.isArray(raw) ? raw : []) {
+      if (deletedMachineIds.has(item.id) || item.removedAt) continue
+      const cachedBrgy = item.barangayId
+        ? createdBarangaysCache.get(item.barangayId)
+        : undefined
+      mergedById.set(item.id, {
+        ...item,
+        barangay:
+          item.barangay ??
+          (cachedBrgy ? { id: cachedBrgy.id, name: cachedBrgy.name } : null),
+      })
+    }
+
+    for (const [id, cached] of createdMachinesCache.entries()) {
+      if (!deletedMachineIds.has(id) && !mergedById.has(id)) {
+        mergedById.set(id, cached)
+      }
+    }
+
+    return Array.from(mergedById.values())
+  },
+
+  listMachineBatches: async (machineId: string): Promise<SuperadminMachineBatch[]> => {
+    const raw = await api.get<SuperadminMachineBatch[]>('/batches')
+    return (Array.isArray(raw) ? raw : [])
+      .filter((b) => b.machineId === machineId)
+      .sort(
+        (a, b) =>
+          new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
+      )
+  },
+
+  registerAndAllocateMachine: async (
+    input: RegisterAndAllocateMachineInput,
+    options?: { barangayName?: string; allocatedByName?: string }
+  ): Promise<{ machine: SuperadminMachine; pendingBackend: boolean }> => {
+    try {
+      const created = await api.post<SuperadminMachine>(
+        '/superadmin/machines',
+        input
+      )
+      deletedMachineIds.delete(created.id)
+      createdMachinesCache.set(created.id, created)
+      return { machine: created, pendingBackend: false }
+    } catch (err) {
+      if (!isEndpointMissingError(err)) throw err
+      const hexTail = input.macAddress.replace(/[^0-9A-Fa-f]/g, '').slice(-4).toUpperCase()
+      const id = `M${Date.now().toString(36).toUpperCase().slice(-4)}${hexTail}`
+      const barangayName =
+        options?.barangayName ??
+        createdBarangaysCache.get(input.barangayId)?.name
+      const machine: SuperadminMachine = {
+        id,
+        barangayId: input.barangayId,
+        macAddress: input.macAddress,
+        name: null,
+        status: 'offline',
+        createdAt: new Date().toISOString(),
+        registeredByName: '--',
+        allocatedByName: options?.allocatedByName || 'Superadmin',
+        barangay: barangayName
+          ? { id: input.barangayId, name: barangayName }
+          : null,
+      }
+      createdMachinesCache.set(machine.id, machine)
+      return { machine, pendingBackend: true }
+    }
+  },
+
+  deleteMachine: async (
+    id: string
+  ): Promise<{ id: string; deleted: boolean; pendingBackend: boolean }> => {
+    try {
+      await api.delete<void>(`/machines/${encodeURIComponent(id)}`)
+      deletedMachineIds.add(id)
+      createdMachinesCache.delete(id)
+      return { id, deleted: true, pendingBackend: false }
+    } catch (err) {
+      if (!isEndpointMissingError(err)) throw err
+      deletedMachineIds.add(id)
+      createdMachinesCache.delete(id)
+      return { id, deleted: true, pendingBackend: true }
+    }
   },
 }
