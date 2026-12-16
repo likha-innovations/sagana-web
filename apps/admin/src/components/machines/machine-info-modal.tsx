@@ -1,5 +1,5 @@
-import { useMemo, useRef } from 'react'
-import { X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { ChevronRight, X } from 'lucide-react'
 import {
   getMachineCurrentBatch,
   getMachineRegisteredBy,
@@ -8,7 +8,9 @@ import {
 import { useBatches } from '@/hooks/use-batches'
 import { useDialogFocus } from '@sagana/shared/hooks/use-dialog-focus'
 import { formatDate } from '@sagana/shared/lib/utils'
-import { MachineSensorsSection } from './machine-sensors-section'
+import { Skeleton } from '@sagana/ui'
+import { BatchSensorReadingsModal } from './batch-sensor-readings-modal'
+import { type MachineBatchSummary } from './machine-sensors-section'
 
 interface MachineInfoModalProps {
   isOpen: boolean
@@ -16,66 +18,70 @@ interface MachineInfoModalProps {
   onClose: () => void
 }
 
-interface BatchDisplayItem {
-  id: string
-  startDate: string
-  status: 'In progress' | 'Completed'
-}
-
-export function MachineInfoModal({
-  isOpen,
+function MachineInfoModalContent({
   machine,
   onClose,
-}: MachineInfoModalProps) {
+}: {
+  machine: Machine
+  onClose: () => void
+}) {
   const dialogRef = useRef<HTMLDivElement>(null)
-  const { data: batchesData } = useBatches({ pageSize: 1000 })
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null)
+  const { data: batchesData, isLoading: isBatchesLoading } = useBatches({ pageSize: 1000 })
 
   useDialogFocus({
-    isOpen: isOpen && Boolean(machine),
+    isOpen: !selectedBatchId,
     dialogRef,
     onClose,
   })
 
-  const machineBatches = useMemo<BatchDisplayItem[]>(() => {
-    if (!machine) return []
-
-
+  const machineBatches = useMemo<MachineBatchSummary[]>(() => {
     const matched = (batchesData?.data || []).filter(
       (b) =>
         b.machineId === machine.id ||
         (b.machineName && b.machineName.toLowerCase() === machine.name.toLowerCase())
     )
 
-    if (matched.length > 0) {
-      return matched.map((b) => ({
+    return matched
+      .map((b) => ({
         id: b.id,
         startDate: formatDate(b.startDate),
-        status:
-          b.completionDate || b.status?.toLowerCase() === 'completed'
-            ? 'Completed'
-            : 'In progress',
+        rawStartDate: Date.parse(b.startDate) || 0,
+        status: (b.completionDate || b.status?.toLowerCase() === 'completed'
+          ? 'Completed'
+          : 'In progress') as MachineBatchSummary['status'],
       }))
-    }
-
-
-    return []
+      .sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'In progress' ? -1 : 1
+        return b.rawStartDate - a.rawStartDate
+      })
+      .map(({ id, startDate, status }) => ({ id, startDate, status }))
   }, [machine, batchesData])
 
-  if (!isOpen || !machine) return null
+  const selectedBatch = useMemo(
+    () => machineBatches.find((b) => b.id === selectedBatchId) ?? null,
+    [machineBatches, selectedBatchId]
+  )
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-
+    <>
       <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="relative w-full max-w-290 max-h-[90vh] overflow-y-auto rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
       >
+        <div
+          className="fixed inset-0"
+          onClick={selectedBatch ? undefined : onClose}
+          aria-hidden="true"
+        />
+
+        <div
+          ref={dialogRef}
+          inert={Boolean(selectedBatch)}
+          tabIndex={-1}
+          className="relative w-full max-w-290 max-h-[90vh] overflow-y-auto rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
+        >
         <div className="flex items-center justify-between px-5 sm:px-8 py-5 border-b border-border">
           <h2 className="text-base font-bold text-foreground">
             Machine Information
@@ -138,65 +144,97 @@ export function MachineInfoModal({
                 </div>
               </div>
             </div>
+          </div>
 
-            <div className="flex-1 min-h-0 flex flex-col">
-              <label className="block text-xs font-bold text-foreground mb-2">
-                Compost batches
-              </label>
+          <div className="lg:col-span-7 flex flex-col min-w-0">
+            <div className="flex flex-col flex-1 min-h-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <label className="block text-xs font-bold text-foreground">
+                    Compost batches
+                  </label>
+                  <p className="text-[11px] text-text-email mt-0.5">
+                    Select a batch to view its sensor readings
+                  </p>
+                </div>
+                {!isBatchesLoading && machineBatches.length > 0 && (
+                  <span className="text-[11px] text-text-email">
+                    {machineBatches.length} {machineBatches.length === 1 ? 'batch' : 'batches'}
+                  </span>
+                )}
+              </div>
 
-              {machineBatches.length === 0 ? (
-                <div className="flex-1 min-h-40 rounded-[18px] border border-border bg-transparent flex items-center justify-center py-5 px-4 text-center">
+              {isBatchesLoading ? (
+                <div className="rounded-[18px] border border-border bg-transparent p-4 space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center justify-between gap-4">
+                      <Skeleton className="h-4 w-28 rounded" />
+                      <Skeleton className="h-4 w-24 rounded" />
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              ) : machineBatches.length === 0 ? (
+                <div className="flex-1 min-h-56 rounded-[18px] border border-border bg-transparent flex items-center justify-center py-6 px-4 text-center">
                   <p className="text-xs text-text-email">No compost batches yet</p>
                 </div>
               ) : (
                 <>
-                  <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 sm:hidden">
+                  <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1 sm:hidden">
                     {machineBatches.map((batch) => (
-                      <div
+                      <button
+                        type="button"
                         key={batch.id}
-                        className="rounded-2xl border border-border bg-transparent p-4 space-y-2"
+                        onClick={() => setSelectedBatchId(batch.id)}
+                        className="w-full text-left rounded-2xl border border-border bg-transparent p-4 space-y-2 hover:bg-black/3 active:bg-black/5 transition-colors cursor-pointer"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-normal text-foreground">{batch.id}</span>
-                          {batch.status === 'In progress' ? (
-                            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-brand-100 text-brand-700">
-                              In progress
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#E4F4D6] text-[#3D7826]">
-                              Completed
-                            </span>
-                          )}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-foreground">{batch.id}</span>
+                          <div className="flex items-center gap-1.5">
+                            {batch.status === 'In progress' ? (
+                              <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-brand-100 text-brand-700">
+                                In progress
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#E4F4D6] text-[#3D7826]">
+                                Completed
+                              </span>
+                            )}
+                            <ChevronRight className="h-4 w-4 text-text-email" aria-hidden="true" />
+                          </div>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-text-email">Date started</span>
                           <span className="text-xs text-foreground">{batch.startDate}</span>
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </div>
 
-                  <div className="hidden sm:flex sm:flex-col flex-1 min-h-56 max-h-74 rounded-[18px] border border-border overflow-y-auto bg-transparent">
+                  <div className="hidden sm:flex sm:flex-col flex-1 min-h-56 max-h-96 rounded-[18px] border border-border overflow-y-auto bg-transparent">
                     <table className="w-full border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-[#F8F7F2]">
                         <tr className="border-b border-border bg-transparent">
                           <th
                             scope="col"
-                            className="w-[35%] py-3 px-4 text-xs font-bold text-foreground"
+                            className="w-[34%] py-3 px-4 text-xs font-bold text-foreground"
                           >
                             Batch ID
                           </th>
                           <th
                             scope="col"
-                            className="w-[35%] py-3 px-4 text-xs font-bold text-foreground whitespace-nowrap"
+                            className="w-[34%] py-3 px-4 text-xs font-bold text-foreground whitespace-nowrap"
                           >
                             Date started
                           </th>
                           <th
                             scope="col"
-                            className="w-[30%] py-3 px-4 text-xs font-bold text-foreground"
+                            className="w-[24%] py-3 px-4 text-xs font-bold text-foreground"
                           >
                             Status
+                          </th>
+                          <th scope="col" className="w-[8%] py-3 pr-3">
+                            <span className="sr-only">Open batch sensor readings</span>
                           </th>
                         </tr>
                       </thead>
@@ -204,15 +242,23 @@ export function MachineInfoModal({
                         {machineBatches.map((batch) => (
                           <tr
                             key={batch.id}
-                            className="h-11 transition-colors hover:bg-black/2"
+                            tabIndex={0}
+                            onClick={() => setSelectedBatchId(batch.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                setSelectedBatchId(batch.id)
+                              }
+                            }}
+                            className="h-12 transition-colors hover:bg-black/4 cursor-pointer focus-visible:outline-none focus-visible:bg-black/5"
                           >
-                            <td className="py-2 px-4 text-xs font-normal text-foreground truncate">
+                            <td className="py-2.5 px-4 text-xs font-medium text-foreground truncate">
                               {batch.id}
                             </td>
-                            <td className="py-2 px-4 text-xs font-normal text-foreground whitespace-nowrap">
+                            <td className="py-2.5 px-4 text-xs font-normal text-foreground whitespace-nowrap">
                               {batch.startDate}
                             </td>
-                            <td className="py-2 px-4 whitespace-nowrap">
+                            <td className="py-2.5 px-4 whitespace-nowrap">
                               {batch.status === 'In progress' ? (
                                 <span className="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-brand-100 text-brand-700">
                                   In progress
@@ -223,6 +269,12 @@ export function MachineInfoModal({
                                 </span>
                               )}
                             </td>
+                            <td className="py-2.5 pr-3 text-right">
+                              <ChevronRight
+                                className="ml-auto h-4 w-4 text-text-email"
+                                aria-hidden="true"
+                              />
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -232,12 +284,24 @@ export function MachineInfoModal({
               )}
             </div>
           </div>
-
-          <div className="lg:col-span-7">
-            <MachineSensorsSection machine={machine} isOpen={isOpen} />
-          </div>
         </div>
       </div>
     </div>
+
+      <BatchSensorReadingsModal
+        machine={machine}
+        batch={selectedBatch}
+        onClose={() => setSelectedBatchId(null)}
+      />
+    </>
   )
+}
+
+export function MachineInfoModal({
+  isOpen,
+  machine,
+  onClose,
+}: MachineInfoModalProps) {
+  if (!isOpen || !machine) return null
+  return <MachineInfoModalContent key={machine.id} machine={machine} onClose={onClose} />
 }
