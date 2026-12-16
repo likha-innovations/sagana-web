@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { SessionPersistenceError } from '@sagana/shared/lib/session-persistence'
 import { createLogger } from '@sagana/shared/lib/logger'
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'

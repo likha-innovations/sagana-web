@@ -17,7 +17,7 @@ import {
 } from '@/types/batch'
 import { useBatchTemperature } from '@/hooks/use-batches'
 import { useDialogFocus } from '@sagana/shared/hooks/use-dialog-focus'
-import { useSocketContext } from '@sagana/shared/context/socket'
+import { useSocketContext } from '@sagana/shared/hooks/use-socket-context'
 import {
   computeSeriesStats,
   extractLiveTelemetryMetrics,

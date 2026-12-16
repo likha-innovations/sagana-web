@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { ChevronUp, Cpu, Layers, LayoutDashboard, Menu, ScrollText, Users, X } from 'lucide-react'
 import saganaLogo from '@sagana/ui/assets/sagana-logo.png'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { getInitials } from '@sagana/shared/lib/utils'
 
 import { AccountSettingsModal } from '@/components/settings/settings-modal'

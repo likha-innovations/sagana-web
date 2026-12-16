@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { superadminApi } from '@/api/superadmin.api'
 import type {
   AdminAccount,
@@ -9,9 +9,11 @@ import type {
   CreateBarangayInput,
   CreatedBarangayResult,
   DeleteAdminResult,
+  RegisterAndAllocateMachineInput,
   ResetAdminPasswordResult,
   SuperadminAuditLog,
   SuperadminMachine,
+  SuperadminMachineBatch,
   SuperadminOperator,
   UpdateAdminInput,
   UpdateBarangayInput,
@@ -21,6 +23,8 @@ export const superadminKeys = {
   all: ['superadmin'] as const,
   admins: ['superadmin', 'admins'] as const,
   barangays: ['superadmin', 'barangays'] as const,
+  machines: ['superadmin', 'machines'] as const,
+  machineBatches: (machineId: string) => ['superadmin', 'machine-batches', machineId] as const,
   barangayCode: (barangayId: string) => ['superadmin', 'barangay-code', barangayId] as const,
   adminLogs: (actorId: string) => ['superadmin', 'admin-logs', actorId] as const,
   barangayLogs: (barangayId: string) => ['superadmin', 'barangay-logs', barangayId] as const,
@@ -273,5 +277,76 @@ export function useBarangayOperators(barangayId?: string) {
     queryFn: () => superadminApi.listBarangayOperators(barangayId as string),
     enabled: Boolean(barangayId) && isLoaded && isSignedIn && role === 'superadmin',
     staleTime: 1000 * 30,
+  })
+}
+
+export function useMachines() {
+  const { isLoaded, isSignedIn, role } = useAuthContext()
+  return useQuery<SuperadminMachine[]>({
+    queryKey: superadminKeys.machines,
+    queryFn: superadminApi.listMachines,
+    enabled: isLoaded && isSignedIn && role === 'superadmin',
+    staleTime: 1000 * 30,
+  })
+}
+
+export function useMachineBatches(machineId?: string) {
+  const { isLoaded, isSignedIn, role } = useAuthContext()
+  return useQuery<SuperadminMachineBatch[]>({
+    queryKey: superadminKeys.machineBatches(machineId ?? ''),
+    queryFn: () => superadminApi.listMachineBatches(machineId as string),
+    enabled: Boolean(machineId) && isLoaded && isSignedIn && role === 'superadmin',
+    staleTime: 1000 * 30,
+  })
+}
+
+export function useRegisterMachine() {
+  const queryClient = useQueryClient()
+
+  return useMutation<
+    { machine: SuperadminMachine; pendingBackend: boolean },
+    Error,
+    RegisterAndAllocateMachineInput & {
+      barangayName?: string
+      allocatedByName?: string
+    }
+  >({
+    mutationFn: ({ macAddress, barangayId, barangayName, allocatedByName }) =>
+      superadminApi.registerAndAllocateMachine(
+        { macAddress, barangayId },
+        { barangayName, allocatedByName }
+      ),
+    onSuccess: (res) => {
+      queryClient.setQueryData<SuperadminMachine[]>(superadminKeys.machines, (prev) => {
+        const filtered = (prev ?? []).filter((m) => m.id !== res.machine.id)
+        return [res.machine, ...filtered]
+      })
+      if (!res.pendingBackend) {
+        void queryClient.invalidateQueries({ queryKey: superadminKeys.machines })
+      }
+      void queryClient.invalidateQueries({
+        queryKey: superadminKeys.barangayMachines(res.machine.barangayId ?? ''),
+      })
+    },
+  })
+}
+
+export function useDeleteMachine() {
+  const queryClient = useQueryClient()
+
+  return useMutation<
+    { id: string; deleted: boolean; pendingBackend: boolean },
+    Error,
+    string
+  >({
+    mutationFn: (id) => superadminApi.deleteMachine(id),
+    onSuccess: (res, id) => {
+      queryClient.setQueryData<SuperadminMachine[]>(superadminKeys.machines, (prev) =>
+        prev?.filter((m) => m.id !== id)
+      )
+      if (!res.pendingBackend) {
+        void queryClient.invalidateQueries({ queryKey: superadminKeys.machines })
+      }
+    },
   })
 }

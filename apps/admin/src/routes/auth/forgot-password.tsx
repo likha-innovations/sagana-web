@@ -18,7 +18,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import saganaLogo from '@sagana/ui/assets/sagana-logo.png'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { PasswordChecklist } from '@/components/auth/password-checklist'
 import { resetPasswordRequestSchema, verifyCodeSchema } from '@sagana/shared/types/auth'
 import {

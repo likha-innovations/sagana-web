@@ -10,7 +10,7 @@ import {
 } from 'recharts'
 import { Activity, Droplets, Flame, RefreshCw, Wind } from 'lucide-react'
 import { useMachineReadings } from '@/hooks/use-machines'
-import { useSocketContext } from '@sagana/shared/context/socket'
+import { useSocketContext } from '@sagana/shared/hooks/use-socket-context'
 import {
   computeSeriesStats,
   extractLiveTelemetryMetrics,

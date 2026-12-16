@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { useDialogFocus } from '@sagana/shared/hooks/use-dialog-focus'
 import {
   applyOtpChange,

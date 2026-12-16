@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { emptyDashboardData, type DashboardData } from '@/types/dashboard'
 import { fetchDashboardData } from '@/api/dashboard.api'
-import { useSocketContext } from '@sagana/shared/context/socket'
+import { useSocketContext } from '@sagana/shared/hooks/use-socket-context'
 
 export interface UseDashboardDataResult extends DashboardData {
   isLoading: boolean

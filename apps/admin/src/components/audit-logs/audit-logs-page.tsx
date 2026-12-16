@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Calendar, RotateCcw, ScrollText, Search, ShieldCheck, UserCheck, X } from 'lucide-react'
 import { DATE_RANGE_OPTIONS } from '@sagana/shared/lib/date-range'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { stripEmoji } from '@sagana/shared/lib/utils'
 import {
   CustomDropdown,

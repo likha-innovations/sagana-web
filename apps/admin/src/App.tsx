@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { AppShell } from '@/layout/app-shell'
 import { CompostBatchesPage } from '@/components/compost-batches/compost-batches-page'
 import { DashboardPage } from '@/components/dashboard/dashboard-page'

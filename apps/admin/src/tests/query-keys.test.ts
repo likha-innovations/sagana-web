@@ -4,7 +4,7 @@ jest.mock('@sagana/shared/api/client', () => ({
   },
 }))
 
-jest.mock('@sagana/shared/context/socket', () => ({
+jest.mock('@sagana/shared/hooks/use-socket-context', () => ({
   useSocketContext: () => ({ isConnected: true }),
 }))
 
