@@ -2,8 +2,18 @@ import { useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useDialogFocus } from '@sagana/shared/hooks/use-dialog-focus'
-import { useCreateAdmin, useCreateBarangay } from '@/hooks/use-superadmin'
-import { isValidEmail, sanitizeNoEmoji } from '@/lib/input-validation'
+import {
+  useCreateAdmin,
+  useCreateBarangay,
+  useRegisterMachine,
+} from '@/hooks/use-superadmin'
+import {
+  isValidEmail,
+  isValidMacAddress,
+  normalizeMacAddress,
+  sanitizeMacAddressInput,
+  sanitizeNoEmoji,
+} from '@/lib/input-validation'
 import type { BarangayOption } from '@/types/admin'
 import { ActionConfirmModal, TypedConfirmModal } from './confirm-modals'
 import { SearchableBarangayDropdown } from './searchable-barangay-dropdown'
@@ -447,6 +457,195 @@ export function CreateAdminModal({
     <CreateAdminModalContent
       barangays={barangays}
       isLoadingBarangays={isLoadingBarangays}
+      onClose={onClose}
+    />
+  )
+}
+
+interface RegisterMachineModalProps {
+  isOpen: boolean
+  barangays: BarangayOption[]
+  isLoadingBarangays?: boolean
+  allocatedByName?: string
+  onClose: () => void
+}
+
+function RegisterMachineModalContent({
+  barangays,
+  isLoadingBarangays,
+  allocatedByName,
+  onClose,
+}: Omit<RegisterMachineModalProps, 'isOpen'>) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const registerMutation = useRegisterMachine()
+
+  const [macAddress, setMacAddress] = useState('')
+  const [barangayId, setBarangayId] = useState('')
+
+  const isSubmitting = registerMutation.isPending
+  const isMacValid = isValidMacAddress(macAddress)
+  const isFormValid = isMacValid && Boolean(barangayId)
+
+  useDialogFocus({
+    isOpen: true,
+    dialogRef,
+    onClose: () => {
+      if (!isSubmitting) onClose()
+    },
+  })
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!isMacValid) {
+      toast.error('Enter a valid MAC address (e.g. AA:BB:CC:DD:EE:FF)')
+      return
+    }
+    if (!barangayId) {
+      toast.error('Please select a barangay')
+      return
+    }
+
+    const normalizedMac = normalizeMacAddress(macAddress)
+    const selectedBarangay = barangays.find((b) => b.id === barangayId)
+
+    try {
+      const res = await registerMutation.mutateAsync({
+        macAddress: normalizedMac,
+        barangayId,
+        barangayName: selectedBarangay?.name,
+        allocatedByName,
+      })
+      toast.success(
+        `Machine ${normalizedMac} registered and allocated to ${
+          selectedBarangay?.name ?? barangayId
+        }${res.pendingBackend ? ' (backend endpoint pending)' : ''}`
+      )
+      onClose()
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Failed to register and allocate machine'
+      )
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Register and Allocate Machine"
+    >
+      <div
+        className="fixed inset-0"
+        onClick={() => !isSubmitting && onClose()}
+        aria-hidden="true"
+      />
+
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative w-full max-w-125 rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
+      >
+        <div className="flex items-center justify-between px-5 sm:px-8 py-5 border-b border-border">
+          <h2 className="text-base font-bold text-foreground">
+            Register and Allocate Machine
+          </h2>
+          <button
+            type="button"
+            onClick={() => !isSubmitting && onClose()}
+            className="flex h-9.5 w-9.5 items-center justify-center rounded-[14px] border border-border bg-transparent text-foreground hover:bg-black/5 transition-colors cursor-pointer"
+            aria-label="Close modal"
+          >
+            <X className="h-4.5 w-4.5 stroke-[2.2]" />
+          </button>
+        </div>
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="px-5 sm:px-8 pt-6 pb-8 space-y-4">
+          <div>
+            <label
+              htmlFor="modal-machine-mac"
+              className="block text-xs font-bold text-foreground mb-1.5"
+            >
+              MAC Address
+            </label>
+            <input
+              id="modal-machine-mac"
+              type="text"
+              required
+              autoFocus
+              value={macAddress}
+              onChange={(e) => setMacAddress(sanitizeMacAddressInput(e.target.value))}
+              onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
+                e.preventDefault()
+                setMacAddress(
+                  sanitizeMacAddressInput(e.clipboardData.getData('text'))
+                )
+              }}
+              placeholder="AA:BB:CC:DD:EE:FF"
+              className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
+            />
+            {macAddress.trim() && !isMacValid && (
+              <p className="mt-1.5 text-[11px] text-destructive">
+                Enter a 12-character hex MAC address (e.g. AA:BB:CC:DD:EE:FF).
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="modal-machine-barangay"
+              className="block text-xs font-bold text-foreground mb-1.5"
+            >
+              Barangay Allocation
+            </label>
+            <SearchableBarangayDropdown
+              id="modal-machine-barangay"
+              value={barangayId}
+              onChange={setBarangayId}
+              barangays={barangays}
+              isLoading={isLoadingBarangays}
+              placeholder="Select a SAGANA barangay..."
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="h-11 rounded-[14px] border border-border bg-transparent px-5 text-xs font-semibold text-foreground hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!isFormValid || isSubmitting}
+              className="h-11 rounded-[14px] bg-primary px-6 text-xs font-semibold text-primary-foreground hover:bg-[#627515] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? 'Registering...' : 'Register & Allocate'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+export function RegisterMachineModal({
+  isOpen,
+  barangays,
+  isLoadingBarangays,
+  allocatedByName,
+  onClose,
+}: RegisterMachineModalProps) {
+  if (!isOpen) return null
+  return (
+    <RegisterMachineModalContent
+      barangays={barangays}
+      isLoadingBarangays={isLoadingBarangays}
+      allocatedByName={allocatedByName}
       onClose={onClose}
     />
   )

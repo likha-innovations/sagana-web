@@ -3,8 +3,10 @@ import { formatDate, getInitials } from '@sagana/shared/lib/utils'
 import { Skeleton } from '@sagana/ui'
 import {
   getAdminDisplayName,
+  isMachineAllocated,
   type AdminAccount,
   type BarangayOption,
+  type SuperadminMachine,
 } from '@/types/admin'
 
 export type AdminSortField =
@@ -15,6 +17,13 @@ export type AdminSortField =
   | 'createdAt'
 
 export type BarangaySortField = 'id' | 'name' | 'status' | 'createdAt'
+
+export type MachineSortField =
+  | 'id'
+  | 'macAddress'
+  | 'barangay'
+  | 'status'
+  | 'createdAt'
 
 export type SortDirection = 'asc' | 'desc'
 
@@ -547,6 +556,260 @@ export function BarangaysTable({
                   </td>
                   <td className="py-2.5 text-[13px] font-normal text-foreground whitespace-nowrap">
                     {barangay.createdAt ? formatDate(barangay.createdAt) : '—'}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+interface MachinesTableProps {
+  machines: SuperadminMachine[]
+  barangayNameById?: Map<string, string>
+  isLoading: boolean
+  isError: boolean
+  hasActiveFilters: boolean
+  sortField: MachineSortField
+  sortDirection: SortDirection
+  onSortChange: (field: MachineSortField) => void
+  onRetry: () => void
+  onClearFilters: () => void
+  onRowClick: (machine: SuperadminMachine) => void
+}
+
+function resolveTableBarangayName(
+  machine: SuperadminMachine,
+  barangayNameById?: Map<string, string>
+): string {
+  if (!isMachineAllocated(machine)) return 'Unallocated'
+  const id = machine.barangayId?.trim() || ''
+  return machine.barangay?.name || barangayNameById?.get(id) || id
+}
+
+export function MachinesTable({
+  machines,
+  barangayNameById,
+  isLoading,
+  isError,
+  hasActiveFilters,
+  sortField,
+  sortDirection,
+  onSortChange,
+  onRetry,
+  onClearFilters,
+  onRowClick,
+}: MachinesTableProps) {
+  if (isLoading) {
+    return (
+      <>
+        <div className="flex flex-col gap-3 sm:hidden">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="rounded-2xl border border-border bg-white p-4">
+              <Skeleton className="h-4 w-36 rounded mb-2" />
+              <Skeleton className="h-3 w-32 rounded mb-2" />
+              <Skeleton className="h-6 w-20 rounded-full" />
+            </div>
+          ))}
+        </div>
+        <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
+          <table className="w-full min-w-200 table-fixed border-collapse text-left">
+            <thead>
+              <tr className="border-b border-border text-[13px] font-semibold text-foreground">
+                <th scope="col" className="w-[16%] pb-3 pr-3 font-semibold whitespace-nowrap">Machine ID</th>
+                <th scope="col" className="w-[22%] pb-3 pr-3 font-semibold whitespace-nowrap">Machine MAC Address</th>
+                <th scope="col" className="w-[28%] pb-3 pr-3 font-semibold whitespace-nowrap">Barangay Allocation</th>
+                <th scope="col" className="w-[16%] pb-3 pr-3 font-semibold whitespace-nowrap">Status</th>
+                <th scope="col" className="w-[18%] pb-3 font-semibold whitespace-nowrap">Date Created</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <tr key={i} className="h-14" role="status" aria-label="Loading row">
+                  <td className="py-2.5 pr-3"><Skeleton className="h-4 w-24 rounded" /></td>
+                  <td className="py-2.5 pr-3"><Skeleton className="h-4 w-32 rounded" /></td>
+                  <td className="py-2.5 pr-3"><Skeleton className="h-4 w-36 rounded" /></td>
+                  <td className="py-2.5 pr-3"><Skeleton className="h-6 w-20 rounded-full" /></td>
+                  <td className="py-2.5"><Skeleton className="h-4 w-24 rounded" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 text-center" role="status">
+        <p className="text-sm text-text-email mb-2">Failed to load machines.</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#627515] cursor-pointer"
+        >
+          Retry
+        </button>
+      </div>
+    )
+  }
+
+  if (machines.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 text-center" role="status">
+        <p className="text-sm text-text-email mb-3">
+          {hasActiveFilters ? 'No matching machines found' : 'No machines found'}
+        </p>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="inline-flex items-center justify-center rounded-xl border border-border bg-white px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-[#F2F1EB] transition-colors cursor-pointer"
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="flex flex-col gap-3 sm:hidden">
+        {machines.map((machine) => {
+          const allocated = isMachineAllocated(machine)
+          const barangayName = resolveTableBarangayName(machine, barangayNameById)
+
+          return (
+            <button
+              type="button"
+              key={machine.id}
+              onClick={() => onRowClick(machine)}
+              className="w-full text-left rounded-2xl border border-border bg-white p-4 active:bg-[#F2F1EB] transition-colors cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-foreground truncate">
+                    {barangayName}
+                  </p>
+                  <p title={machine.id} className="text-[11px] font-medium text-text-email truncate">
+                    {formatCompactId(machine.id)} · {machine.macAddress}
+                  </p>
+                </div>
+                <span
+                  className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${
+                    allocated
+                      ? 'bg-[#E4F4D6] text-[#3D7826]'
+                      : 'bg-[#FEF3C7] text-[#B45309]'
+                  }`}
+                >
+                  {allocated ? 'Allocated' : 'Unallocated'}
+                </span>
+              </div>
+              <p className="text-xs text-text-email">
+                Created {formatDate(machine.createdAt)}
+              </p>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
+        <table className="w-full min-w-200 table-fixed border-collapse text-left">
+          <thead>
+            <tr className="border-b border-border text-[13px] font-semibold text-foreground">
+              <th scope="col" className="w-[16%] pb-3 pr-3">
+                <SortHeaderButton
+                  label="Machine ID"
+                  active={sortField === 'id'}
+                  direction={sortDirection}
+                  onClick={() => onSortChange('id')}
+                />
+              </th>
+              <th scope="col" className="w-[22%] pb-3 pr-3">
+                <SortHeaderButton
+                  label="Machine MAC Address"
+                  active={sortField === 'macAddress'}
+                  direction={sortDirection}
+                  onClick={() => onSortChange('macAddress')}
+                />
+              </th>
+              <th scope="col" className="w-[28%] pb-3 pr-3">
+                <SortHeaderButton
+                  label="Barangay Allocation"
+                  active={sortField === 'barangay'}
+                  direction={sortDirection}
+                  onClick={() => onSortChange('barangay')}
+                />
+              </th>
+              <th scope="col" className="w-[16%] pb-3 pr-3">
+                <SortHeaderButton
+                  label="Status"
+                  active={sortField === 'status'}
+                  direction={sortDirection}
+                  onClick={() => onSortChange('status')}
+                />
+              </th>
+              <th scope="col" className="w-[18%] pb-3">
+                <SortHeaderButton
+                  label="Date Created"
+                  active={sortField === 'createdAt'}
+                  direction={sortDirection}
+                  onClick={() => onSortChange('createdAt')}
+                />
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {machines.map((machine) => {
+              const allocated = isMachineAllocated(machine)
+              const barangayName = resolveTableBarangayName(machine, barangayNameById)
+
+              return (
+                <tr
+                  key={machine.id}
+                  onClick={() => onRowClick(machine)}
+                  className="h-14 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer"
+                >
+                  <td className="py-2.5 pr-3">
+                    <span
+                      title={machine.id}
+                      className="block truncate text-xs font-medium text-text-email"
+                    >
+                      {formatCompactId(machine.id)}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <span className="block truncate text-[13px] font-normal text-foreground">
+                      {machine.macAddress}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <span
+                      className={`block truncate text-[13px] leading-[140%] ${
+                        allocated ? 'font-medium text-foreground' : 'font-normal text-text-email'
+                      }`}
+                    >
+                      {barangayName}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none ${
+                        allocated
+                          ? 'bg-[#E4F4D6] text-[#3D7826]'
+                          : 'bg-[#FEF3C7] text-[#B45309]'
+                      }`}
+                    >
+                      {allocated ? 'Allocated' : 'Unallocated'}
+                    </span>
+                  </td>
+                  <td className="py-2.5 text-[13px] font-normal text-foreground whitespace-nowrap">
+                    {formatDate(machine.createdAt)}
                   </td>
                 </tr>
               )

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { ExportDropdown } from '@sagana/ui'
 import { useDialogFocus } from '@sagana/shared/hooks/use-dialog-focus'
 import { formatDate } from '@sagana/shared/lib/utils'
 import {
@@ -24,20 +25,31 @@ import {
   useBarangayMachines,
   useBarangayOperators,
   useDeleteBarangay,
+  useDeleteMachine,
+  useMachineBatches,
   useResetAdminPassword,
   useRotateBarangayCode,
   useUpdateAdmin,
   useUpdateAdminStatus,
   useUpdateBarangay,
 } from '@/hooks/use-superadmin'
+import {
+  exportSingleMachineCsv,
+  exportSingleMachinePdf,
+} from '@/lib/export-reports'
 import { sanitizeNoEmoji, sanitizePersonNameInput } from '@/lib/input-validation'
 import {
   getAdminDisplayName,
+  getMachineAllocatedByName,
+  getMachineDisplayName,
+  getMachineRegisteredByName,
   getOperatorDisplayName,
+  isMachineAllocated,
   resolveAdminNameParts,
   type AdminAccount,
   type BarangayOption,
   type SuperadminAuditLog,
+  type SuperadminMachine,
 } from '@/types/admin'
 import { TypedConfirmModal } from './confirm-modals'
 
@@ -741,7 +753,8 @@ function BarangayDetailModalContent({
                 searchPlaceholder="Search machine name or ID..."
                 emptyText="No machines deployed in this barangay."
                 matches={(m, q) =>
-                  m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)
+                  (m.name || '--').toLowerCase().includes(q) ||
+                  m.id.toLowerCase().includes(q)
                 }
                 renderItem={(m) => (
                   <div
@@ -749,7 +762,9 @@ function BarangayDetailModalContent({
                     className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium text-foreground truncate">{m.name}</p>
+                      <p className="font-medium text-foreground truncate">
+                        {m.name || '--'}
+                      </p>
                       <p className="text-[11px] text-text-email">{m.id}</p>
                     </div>
                     <span
@@ -894,6 +909,294 @@ export function BarangayDetailModal({
       key={barangay.id}
       barangay={barangay}
       admins={admins}
+      onClose={onClose}
+    />
+  )
+}
+
+interface MachineDetailModalProps {
+  isOpen: boolean
+  machine: SuperadminMachine | null
+  barangayName?: string
+  onClose: () => void
+}
+
+function MachineDetailModalContent({
+  machine,
+  barangayName,
+  onClose,
+}: {
+  machine: SuperadminMachine
+  barangayName?: string
+  onClose: () => void
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+
+  const { data: batches = [], isLoading: isBatchesLoading } = useMachineBatches(machine.id)
+  const deleteMachineMutation = useDeleteMachine()
+
+  const allocated = isMachineAllocated(machine)
+  const resolvedBarangay = allocated
+    ? barangayName || machine.barangay?.name || machine.barangayId || '--'
+    : 'Not Allocated'
+
+  useDialogFocus({
+    isOpen: !showDeleteConfirm,
+    dialogRef,
+    onClose,
+  })
+
+  const handleConfirmDelete = async () => {
+    try {
+      const res = await deleteMachineMutation.mutateAsync(machine.id)
+      toast.success(
+        `Machine ${machine.id} deleted${
+          res.pendingBackend ? ' (backend endpoint pending)' : ''
+        }`
+      )
+      setShowDeleteConfirm(false)
+      onClose()
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to delete machine')
+    }
+  }
+
+  const handleExport = (format: 'pdf' | 'csv') => {
+    try {
+      if (format === 'pdf') {
+        exportSingleMachinePdf({ machine, batches, barangayName: resolvedBarangay })
+        toast.success('Machine report exported as PDF')
+      } else {
+        exportSingleMachineCsv({ machine, batches, barangayName: resolvedBarangay })
+        toast.success('Machine report exported as Spreadsheet (CSV)')
+      }
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : 'Failed to export machine report'
+      )
+    }
+  }
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Machine Information"
+      >
+        <div
+          className="fixed inset-0"
+          onClick={() => !showDeleteConfirm && onClose()}
+          aria-hidden="true"
+        />
+
+        <div
+          ref={dialogRef}
+          inert={showDeleteConfirm}
+          tabIndex={-1}
+          className="relative w-full max-w-210 max-h-[90vh] overflow-y-auto rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
+        >
+          <div className="flex items-center justify-between gap-3 px-5 sm:px-8 py-5 border-b border-border">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <h2 className="text-base font-bold text-foreground truncate">
+                Machine Details
+              </h2>
+              <span
+                className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  allocated
+                    ? 'bg-[#E4F4D6] text-[#3D7826]'
+                    : 'bg-[#FEF3C7] text-[#B45309]'
+                }`}
+              >
+                {allocated ? 'Allocated' : 'Not Allocated'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-[14px] border border-border bg-transparent text-foreground hover:bg-black/5 transition-colors cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="h-4.5 w-4.5 stroke-[2.2]" />
+            </button>
+          </div>
+
+          <div className="px-5 sm:px-8 pt-6 pb-8 space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-foreground mb-1.5">
+                  Machine ID
+                </span>
+                <div
+                  title={machine.id}
+                  className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate select-all"
+                >
+                  {machine.id}
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-foreground mb-1.5">
+                  Machine MAC Address
+                </span>
+                <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate select-all">
+                  {machine.macAddress}
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-foreground mb-1.5">
+                  Machine Name
+                </span>
+                <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-foreground font-medium truncate">
+                  {getMachineDisplayName(machine)}
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-foreground mb-1.5">
+                  Status
+                </span>
+                <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center justify-between gap-2 text-xs text-foreground truncate">
+                  <span>{allocated ? `Allocated (${resolvedBarangay})` : 'Not Allocated'}</span>
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-foreground mb-1.5">
+                  Registered By
+                </span>
+                <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate">
+                  {getMachineRegisteredByName(machine)}
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-foreground mb-1.5">
+                  Allocated By
+                </span>
+                <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate">
+                  {getMachineAllocatedByName(machine)}
+                </div>
+              </div>
+
+              <div className="sm:col-span-2 min-w-0">
+                <span className="block text-xs font-bold text-foreground mb-1.5">
+                  Date Created
+                </span>
+                <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate">
+                  {formatDate(machine.createdAt)}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-xs font-bold text-foreground">
+                  Compost Batches ({batches.length})
+                </span>
+              </div>
+
+              <div className="max-h-56 overflow-y-auto rounded-[16px] border border-border bg-transparent divide-y divide-border">
+                {isBatchesLoading ? (
+                  <div className="p-4 text-xs text-text-email text-center">
+                    Loading compost batches...
+                  </div>
+                ) : batches.length === 0 ? (
+                  <div className="p-5 text-xs text-text-email text-center">
+                    No compost batches have been created on this machine yet.
+                  </div>
+                ) : (
+                  batches.map((batch) => {
+                    const isCompleted =
+                      Boolean(batch.completionDate) ||
+                      batch.status?.toLowerCase() === 'completed'
+                    return (
+                      <div
+                        key={batch.id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground truncate">{batch.id}</p>
+                          <p className="text-[11px] text-text-email">
+                            Started {formatDate(batch.startDate)}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            isCompleted
+                              ? 'bg-[#E4F4D6] text-[#3D7826]'
+                              : 'bg-brand-100 text-brand-700'
+                          }`}
+                        >
+                          {isCompleted ? 'Completed' : 'In progress'}
+                        </span>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(true)}
+                disabled={deleteMachineMutation.isPending}
+                className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-[#F8C1C4] bg-transparent px-4 text-xs font-semibold text-[#D92D20] hover:bg-[#FFEAEB] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Delete</span>
+              </button>
+
+              <ExportDropdown
+                onExportPdf={() => handleExport('pdf')}
+                onExportSheets={() => handleExport('csv')}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <TypedConfirmModal
+        isOpen={showDeleteConfirm}
+        title="Delete Machine?"
+        message={
+          <>
+            Machine{' '}
+            <span className="font-semibold text-foreground">{machine.id}</span> (
+            {machine.macAddress}) will be removed from the system, and{' '}
+            <span className="font-semibold text-destructive">
+              this action cannot be undone
+            </span>
+            .
+          </>
+        }
+        keyword="delete"
+        confirmLabel="Yes, delete"
+        processingLabel="Deleting..."
+        tone="danger"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
+    </>
+  )
+}
+
+export function MachineDetailModal({
+  isOpen,
+  machine,
+  barangayName,
+  onClose,
+}: MachineDetailModalProps) {
+  if (!isOpen || !machine) return null
+  return (
+    <MachineDetailModalContent
+      key={machine.id}
+      machine={machine}
+      barangayName={barangayName}
       onClose={onClose}
     />
   )
