@@ -15,6 +15,9 @@ import {
 } from '@/api/superadmin.api'
 import {
   isValidEmail,
+  isValidMacAddress,
+  normalizeMacAddress,
+  sanitizeMacAddressInput,
   sanitizeNoEmoji,
   sanitizePasswordInput,
   sanitizePersonNameInput,
@@ -27,13 +30,20 @@ import {
 import {
   computeAdminSummaryCounts,
   computeBarangaySummaryCounts,
+  computeMachineSummaryCounts,
   filterAdminsForTable,
   filterBarangays,
+  filterMachines,
   sortAdmins,
   sortBarangays,
+  sortMachines,
 } from '@/lib/directory-filters'
-import { buildAdminExportRows, buildBarangayExportRows } from '@/lib/export-reports'
-import type { AdminAccount, BarangayOption } from '@/types/admin'
+import {
+  buildAdminExportRows,
+  buildBarangayExportRows,
+  buildMachineExportRows,
+} from '@/lib/export-reports'
+import type { AdminAccount, BarangayOption, SuperadminMachine } from '@/types/admin'
 
 describe('superadmin input validation & date range', () => {
   it('sanitizes names by removing emojis, special chars, and double spaces', () => {
@@ -262,5 +272,72 @@ describe('superadminApi backend integration & 404 fallback overlays', () => {
       name: 'Barangay Renamed',
     })
     expect(brgyRes.pendingBackend).toBe(true)
+  })
+
+  it('validates and normalizes MAC addresses, filters machines, and handles machine overlays', async () => {
+    expect(sanitizeMacAddressInput('aa:bb cc😀:dd:ee:ff')).toBe('aa:bbcc:dd:ee:ff')
+    expect(isValidMacAddress('aa:bb:cc:dd:ee:ff')).toBe(true)
+    expect(isValidMacAddress('aabbccddeeff')).toBe(true)
+    expect(isValidMacAddress('invalid-mac')).toBe(false)
+    expect(normalizeMacAddress('aabbccddeeff')).toBe('AA:BB:CC:DD:EE:FF')
+
+    const sampleMachines: SuperadminMachine[] = [
+      {
+        id: 'M1',
+        barangayId: 'brgy_176',
+        macAddress: 'AA:BB:CC:DD:EE:01',
+        name: null,
+        status: 'online',
+        createdAt: '2026-12-10T00:00:00.000Z',
+        barangay: { id: 'brgy_176', name: 'Barangay 176' },
+      },
+      {
+        id: 'M2',
+        barangayId: null,
+        macAddress: 'AA:BB:CC:DD:EE:02',
+        name: 'Composter 2',
+        status: 'offline',
+        createdAt: '2026-12-09T00:00:00.000Z',
+        barangay: null,
+      },
+    ]
+
+    const brgyMap = new Map([['brgy_176', 'Barangay 176']])
+    expect(
+      computeMachineSummaryCounts(
+        sampleMachines,
+        { search: '', status: 'all', barangayId: 'all', dateRange: 'all' },
+        brgyMap
+      )
+    ).toEqual({ total: 2, allocated: 1, unallocated: 1 })
+
+    const allocatedOnly = filterMachines(
+      sampleMachines,
+      { search: '176', status: 'allocated', barangayId: 'all', dateRange: 'all' },
+      brgyMap
+    )
+    expect(allocatedOnly.map((m) => m.id)).toEqual(['M1'])
+
+    const sortedByIdDesc = sortMachines(sampleMachines, 'id', 'desc', brgyMap)
+    expect(sortedByIdDesc.map((m) => m.id)).toEqual(['M2', 'M1'])
+    expect(buildMachineExportRows(sampleMachines, brgyMap)[1][3]).toBe('Unallocated')
+
+    jest
+      .mocked(api.post)
+      .mockRejectedValueOnce(new ApiError(404, 'Cannot POST /superadmin/machines'))
+    const reg = await superadminApi.registerAndAllocateMachine(
+      { macAddress: 'AA:BB:CC:DD:EE:99', barangayId: 'brgy_176' },
+      { barangayName: 'Barangay 176' }
+    )
+    expect(reg.pendingBackend).toBe(true)
+
+    jest.mocked(api.get).mockResolvedValueOnce(sampleMachines)
+    const listed = await superadminApi.listMachines()
+    expect(listed.some((m) => m.macAddress === 'AA:BB:CC:DD:EE:99')).toBe(true)
+
+    jest.mocked(api.delete).mockResolvedValueOnce({ success: true })
+    const del = await superadminApi.deleteMachine('M1')
+    expect(del.deleted).toBe(true)
+    expect(api.delete).toHaveBeenCalledWith('/machines/M1')
   })
 })
