@@ -3,13 +3,14 @@ import { Link, Outlet, useLocation } from 'react-router'
 import {
   Building2,
   ChevronUp,
+  Cpu,
   LayoutDashboard,
   Menu,
   UserPlus,
   X,
 } from 'lucide-react'
 import saganaLogo from '@sagana/ui/assets/sagana-logo.png'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { getInitials } from '@sagana/shared/lib/utils'
 import { SuperadminAccountModal } from '@/components/superadmin-account-modal'
 
@@ -17,6 +18,7 @@ const navLinks = [
   { to: '/superadmin', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/superadmin/admins', label: 'Admin Accounts', icon: UserPlus },
   { to: '/superadmin/barangays', label: 'Barangays', icon: Building2 },
+  { to: '/superadmin/machines', label: 'Machines', icon: Cpu },
 ]
 
 function getNavLinkClasses(isActive: boolean) {

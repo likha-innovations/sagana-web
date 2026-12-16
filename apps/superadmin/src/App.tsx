@@ -1,11 +1,12 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router'
 import { ShieldAlert, LogOut } from 'lucide-react'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { ErrorBoundary } from '@sagana/ui'
 import { SuperadminShell } from '@/layout/superadmin-shell'
 import { DashboardPage } from '@/routes/dashboard'
 import { BarangaysPage } from '@/routes/barangays'
 import { AdminsPage } from '@/routes/admins'
+import { MachinesPage } from '@/routes/machines'
 import { SignInPage } from '@/routes/sign-in'
 
 function AuthGuard() {
@@ -93,6 +94,14 @@ export function App() {
           element={
             <ErrorBoundary>
               <AdminsPage />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="/superadmin/machines"
+          element={
+            <ErrorBoundary>
+              <MachinesPage />
             </ErrorBoundary>
           }
         />
