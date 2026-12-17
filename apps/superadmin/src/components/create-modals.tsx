@@ -205,8 +205,8 @@ function CreateAdminModalContent({
   const trimmedEmail = email.trim()
 
   const isFormValid =
-    trimmedFirst.length > 0 &&
-    trimmedLast.length > 0 &&
+    trimmedFirst.length >= 2 &&
+    trimmedLast.length >= 2 &&
     isValidEmail(trimmedEmail) &&
     Boolean(barangayId)
 
@@ -370,7 +370,7 @@ function CreateAdminModalContent({
                   htmlFor="modal-admin-barangay"
                   className="block text-xs font-bold text-foreground mb-1.5"
                 >
-                  Barangay (Caloocan City)
+                  Barangay
                 </label>
                 <SearchableBarangayDropdown
                   id="modal-admin-barangay"
@@ -466,14 +466,12 @@ interface RegisterMachineModalProps {
   isOpen: boolean
   barangays: BarangayOption[]
   isLoadingBarangays?: boolean
-  allocatedByName?: string
   onClose: () => void
 }
 
 function RegisterMachineModalContent({
   barangays,
   isLoadingBarangays,
-  allocatedByName,
   onClose,
 }: Omit<RegisterMachineModalProps, 'isOpen'>) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -509,16 +507,14 @@ function RegisterMachineModalContent({
     const selectedBarangay = barangays.find((b) => b.id === barangayId)
 
     try {
-      const res = await registerMutation.mutateAsync({
+      await registerMutation.mutateAsync({
         macAddress: normalizedMac,
         barangayId,
-        barangayName: selectedBarangay?.name,
-        allocatedByName,
       })
       toast.success(
         `Machine ${normalizedMac} registered and allocated to ${
           selectedBarangay?.name ?? barangayId
-        }${res.pendingBackend ? ' (backend endpoint pending)' : ''}`
+        }`
       )
       onClose()
     } catch (err: unknown) {
@@ -637,7 +633,6 @@ export function RegisterMachineModal({
   isOpen,
   barangays,
   isLoadingBarangays,
-  allocatedByName,
   onClose,
 }: RegisterMachineModalProps) {
   if (!isOpen) return null
@@ -645,7 +640,6 @@ export function RegisterMachineModal({
     <RegisterMachineModalContent
       barangays={barangays}
       isLoadingBarangays={isLoadingBarangays}
-      allocatedByName={allocatedByName}
       onClose={onClose}
     />
   )

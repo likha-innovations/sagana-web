@@ -132,6 +132,11 @@ export function AdminsPage() {
     [admins]
   )
 
+  const activeBarangays = useMemo(
+    () => barangays.filter((b) => (b.status ?? 'active') === 'active'),
+    [barangays]
+  )
+
   const hasActiveFilters =
     Boolean(search.trim()) ||
     statusFilter !== 'all' ||
@@ -204,15 +209,11 @@ export function AdminsPage() {
   const handleQuickSuspend = async () => {
     if (!suspendTarget) return
     try {
-      const res = await updateStatusMutation.mutateAsync({
+      await updateStatusMutation.mutateAsync({
         id: suspendTarget.id,
         status: 'suspended',
       })
-      toast.success(
-        res.pendingBackend
-          ? `${getAdminDisplayName(suspendTarget)} suspended locally (backend endpoint pending)`
-          : `${getAdminDisplayName(suspendTarget)} has been suspended`
-      )
+      toast.success(`${getAdminDisplayName(suspendTarget)} has been suspended`)
       setSuspendTarget(null)
     } catch (err: unknown) {
       toast.error(
@@ -223,16 +224,15 @@ export function AdminsPage() {
 
   const handleRestoreArchived = async (targets: AdminAccount[]) => {
     try {
-      const results = await Promise.all(
+      await Promise.all(
         targets.map((a) =>
           updateStatusMutation.mutateAsync({ id: a.id, status: 'active' })
         )
       )
-      const isPending = results.some((r) => r.pendingBackend)
       toast.success(
         targets.length === 1
-          ? `${getAdminDisplayName(targets[0])} restored${isPending ? ' (backend endpoint pending)' : ''}`
-          : `${targets.length} admin accounts restored${isPending ? ' (backend endpoint pending)' : ''}`
+          ? `${getAdminDisplayName(targets[0])} restored`
+          : `${targets.length} admin accounts restored`
       )
     } catch (err: unknown) {
       toast.error(
@@ -465,7 +465,7 @@ export function AdminsPage() {
 
       <CreateAdminModal
         isOpen={isCreateOpen}
-        barangays={barangays}
+        barangays={activeBarangays}
         isLoadingBarangays={isLoadingBarangays}
         onClose={() => setIsCreateOpen(false)}
       />

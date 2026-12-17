@@ -20,8 +20,8 @@ export function SearchableBarangayDropdown({
   onChange,
   barangays,
   isLoading = false,
-  placeholder = 'Select barangay in Caloocan City',
-  ariaLabel = 'Select barangay in Caloocan City',
+  placeholder = 'Select barangay',
+  ariaLabel = 'Select barangay',
 }: SearchableBarangayDropdownProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -120,7 +120,7 @@ export function SearchableBarangayDropdown({
         } ${selected ? 'text-foreground' : 'text-text-secondary'}`}
       >
         <span className="truncate text-left">
-          {isLoading ? 'Loading Caloocan City barangays...' : selected ? selected.name : placeholder}
+          {isLoading ? 'Loading barangays...' : selected ? selected.name : placeholder}
         </span>
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-text-email transition-transform duration-150 ${
@@ -149,8 +149,8 @@ export function SearchableBarangayDropdown({
                   const pasted = e.clipboardData.getData('text')
                   setQuery(sanitizeNoEmoji(pasted))
                 }}
-                placeholder="Search Caloocan barangay..."
-                aria-label="Search Caloocan City barangay"
+                placeholder="Search barangay..."
+                aria-label="Search barangay"
                 className="h-9 w-full rounded-xl border border-border bg-white pl-3 pr-8 text-xs text-foreground placeholder:text-text-secondary outline-none focus:border-primary"
               />
               {query ? (
@@ -170,7 +170,7 @@ export function SearchableBarangayDropdown({
             <div className="max-h-56 overflow-y-auto space-y-0.5">
               {filtered.length === 0 ? (
                 <p className="px-3 py-4 text-center text-xs text-text-email">
-                  No matching barangays in Caloocan City
+                  No matching barangays found
                 </p>
               ) : (
                 filtered.map((barangay) => {

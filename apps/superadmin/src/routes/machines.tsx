@@ -1,7 +1,6 @@
 import { useMemo, useState, type ClipboardEvent } from 'react'
 import { Calendar, CheckCircle2, Cpu, Plus, Search, Unplug, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { paginateList } from '@sagana/shared/lib/utils'
 import {
   CustomDropdown,
@@ -39,7 +38,6 @@ const MACHINE_STATUS_OPTIONS: DropdownOption[] = [
 const PAGE_SIZE = 10
 
 export function MachinesPage() {
-  const { user } = useAuthContext()
   const {
     data: machines = [],
     isLoading: isMachinesLoading,
@@ -121,14 +119,10 @@ export function MachinesPage() {
     { label: 'Unallocated', value: summaryCounts.unallocated, icon: Unplug },
   ]
 
-  const allocatedByName =
-    [user?.firstName, user?.lastName]
-      .map((p) => p?.trim())
-      .filter(Boolean)
-      .join(' ') ||
-    user?.fullName ||
-    user?.email ||
-    'Superadmin'
+  const activeBarangays = useMemo(
+    () => barangays.filter((b) => (b.status ?? 'active') === 'active'),
+    [barangays]
+  )
 
   const handleClearFilters = () => {
     setSearch('')
@@ -348,9 +342,8 @@ export function MachinesPage() {
 
       <RegisterMachineModal
         isOpen={isRegisterOpen}
-        barangays={barangays}
+        barangays={activeBarangays}
         isLoadingBarangays={isBarangaysLoading}
-        allocatedByName={allocatedByName}
         onClose={() => setIsRegisterOpen(false)}
       />
 
