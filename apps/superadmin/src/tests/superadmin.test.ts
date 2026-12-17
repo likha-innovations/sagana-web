@@ -9,10 +9,7 @@ jest.mock('@sagana/shared/api/client', () => ({
 
 import { api } from '@sagana/shared/api/client'
 import { ApiError } from '@sagana/shared/types/api'
-import {
-  clearSuperadminApiOverlaysForTests,
-  superadminApi,
-} from '@/api/superadmin.api'
+import { superadminApi } from '@/api/superadmin.api'
 import {
   isValidEmail,
   isValidMacAddress,
@@ -205,19 +202,72 @@ describe('superadmin filtering, dynamic summary counts, sorting, and export rows
   })
 })
 
-describe('superadminApi backend integration & 404 fallback overlays', () => {
+describe('superadminApi backend integration', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    clearSuperadminApiOverlaysForTests()
   })
 
-  it('wires real audit-logs, barangay code, machines, and operators endpoints', async () => {
-    jest.mocked(api.get).mockResolvedValue({ items: [] })
-    await superadminApi.listAdminAuditLogs('user_1')
+  it('wires real superadmin barangays, audit-logs, barangay code, machines, and operators endpoints', async () => {
+    jest.mocked(api.get).mockResolvedValueOnce([
+      {
+        id: 'B-7K9P',
+        name: 'Barangay 181',
+        code: 'ABC123',
+        status: 'active',
+        createdAt: '2026-10-10T00:00:00.000Z',
+        userCount: 2,
+        machineCount: 1,
+      },
+    ])
+    const barangays = await superadminApi.listBarangays()
+    expect(api.get).toHaveBeenCalledWith('/superadmin/barangays')
+    expect(barangays[0].code).toBe('ABC123')
+
+    jest
+      .mocked(api.get)
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'AD-1',
+            actorId: 'user_1',
+            actorRole: 'admin',
+            action: 'batch.start',
+            entityType: 'batch',
+            description: 'Started batch',
+            createdAt: '2026-12-10T00:00:00.000Z',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'AD-2',
+            actorId: 'sa_1',
+            actorRole: 'superadmin',
+            action: 'admin.update',
+            entityType: 'user',
+            entityId: 'user_1',
+            description: 'Updated barangay admin profile',
+            createdAt: '2026-12-12T00:00:00.000Z',
+          },
+        ],
+      })
+    const adminLogs = await superadminApi.listAdminAuditLogs('user_1')
     expect(api.get).toHaveBeenCalledWith(
       '/audit-logs?actorId=user_1&limit=100&offset=0'
     )
+    expect(api.get).toHaveBeenCalledWith(
+      '/audit-logs?entityId=user_1&limit=100&offset=0'
+    )
+    expect(adminLogs.map((l) => l.id)).toEqual(['AD-2', 'AD-1'])
 
+    jest.mocked(api.get).mockResolvedValueOnce({ items: [] })
+    await superadminApi.listMachineAuditLogs('M1')
+    expect(api.get).toHaveBeenCalledWith(
+      '/audit-logs?action=machine.register&entityType=machine&entityId=M1&limit=50&offset=0'
+    )
+
+    jest.mocked(api.get).mockResolvedValue({ items: [] })
     await superadminApi.listBarangayAuditLogs('brgy_176')
     expect(api.get).toHaveBeenCalledWith(
       '/audit-logs?barangayId=brgy_176&limit=100&offset=0'
@@ -230,51 +280,98 @@ describe('superadminApi backend integration & 404 fallback overlays', () => {
     await superadminApi.listBarangayOperators('brgy_176')
     expect(api.get).toHaveBeenCalledWith('/operators?barangayId=brgy_176')
 
-    jest.mocked(api.post).mockResolvedValue({ barangayId: 'brgy_176', code: 'NEW123' })
+    jest
+      .mocked(api.get)
+      .mockResolvedValueOnce({ code: 'ABC123' })
+    const fetchedCode = await superadminApi.getBarangayCode('brgy_176')
+    expect(api.get).toHaveBeenCalledWith('/superadmin/barangays/brgy_176/code')
+    expect(fetchedCode.code).toBe('ABC123')
+
+    jest
+      .mocked(api.get)
+      .mockRejectedValueOnce(new ApiError(404, 'Cannot GET /superadmin/barangays/brgy_176/code'))
+      .mockResolvedValueOnce({ code: 'FALLBACK' })
+    const fallbackCode = await superadminApi.getBarangayCode('brgy_176')
+    expect(api.get).toHaveBeenCalledWith('/barangays/code?barangayId=brgy_176')
+    expect(fallbackCode.code).toBe('FALLBACK')
+
+    jest.mocked(api.post).mockResolvedValueOnce({ barangayId: 'brgy_176', code: 'NEW123' })
     const rotated = await superadminApi.rotateBarangayCode('brgy_176')
-    expect(api.post).toHaveBeenCalledWith('/barangays/code/rotate?barangayId=brgy_176')
+    expect(api.post).toHaveBeenCalledWith('/superadmin/barangays/brgy_176/code/rotate')
     expect(rotated.code).toBe('NEW123')
+
+    jest
+      .mocked(api.post)
+      .mockRejectedValueOnce(new ApiError(404, 'Cannot POST /superadmin/barangays/brgy_176/code/rotate'))
+      .mockResolvedValueOnce({ barangayId: 'brgy_176', code: 'ROT456' })
+    const rotatedFallback = await superadminApi.rotateBarangayCode('brgy_176')
+    expect(api.post).toHaveBeenCalledWith('/barangays/code/rotate?barangayId=brgy_176')
+    expect(rotatedFallback.code).toBe('ROT456')
   })
 
-  it('falls back gracefully on 404 for missing admin/barangay mutation endpoints', async () => {
+  it('wires admin and barangay mutation endpoints directly', async () => {
     jest
       .mocked(api.patch)
-      .mockRejectedValueOnce(new ApiError(404, 'Cannot PATCH /superadmin/admins/u1'))
-      .mockRejectedValueOnce(new ApiError(404, 'Cannot PATCH /superadmin/admins/u1/status'))
-      .mockRejectedValueOnce(new ApiError(404, 'Cannot PATCH /superadmin/barangays/b1'))
-
-    const nameRes = await superadminApi.updateAdmin('u1', {
-      firstName: 'Updated',
-      lastName: 'Admin',
-    })
-    expect(nameRes.pendingBackend).toBe(true)
-
-    const statusRes = await superadminApi.updateAdminStatus('u1', 'suspended')
-    expect(statusRes.pendingBackend).toBe(true)
-
-    jest.mocked(api.get).mockResolvedValueOnce([
-      {
+      .mockResolvedValueOnce({
         id: 'u1',
         barangayId: 'b1',
-        firstName: 'Old',
-        lastName: 'Name',
+        firstName: 'Updated',
+        lastName: 'Admin',
         email: 'u1@example.com',
         role: 'admin',
         status: 'active',
         createdAt: '2026-12-01T00:00:00.000Z',
-      },
-    ])
-    const admins = await superadminApi.listAdmins()
-    expect(admins[0].firstName).toBe('Updated')
-    expect(admins[0].status).toBe('suspended')
+      })
+      .mockResolvedValueOnce({
+        id: 'u1',
+        barangayId: 'b1',
+        firstName: 'Updated',
+        lastName: 'Admin',
+        email: 'u1@example.com',
+        role: 'admin',
+        status: 'suspended',
+        archivedAt: '2026-12-17T00:00:00.000Z',
+        createdAt: '2026-12-01T00:00:00.000Z',
+      })
+      .mockResolvedValueOnce({
+        id: 'b1',
+        name: 'Barangay Renamed',
+        status: 'inactive',
+      })
 
-    const brgyRes = await superadminApi.updateBarangay('b1', {
-      name: 'Barangay Renamed',
+    const updatedAdmin = await superadminApi.updateAdmin('u1', {
+      firstName: 'Updated',
+      lastName: 'Admin',
     })
-    expect(brgyRes.pendingBackend).toBe(true)
+    expect(api.patch).toHaveBeenCalledWith('/superadmin/admins/u1', {
+      firstName: 'Updated',
+      lastName: 'Admin',
+    })
+    expect(updatedAdmin.firstName).toBe('Updated')
+
+    const suspendedAdmin = await superadminApi.updateAdminStatus('u1', 'suspended')
+    expect(api.patch).toHaveBeenCalledWith('/superadmin/admins/u1/status', {
+      status: 'suspended',
+    })
+    expect(suspendedAdmin.status).toBe('suspended')
+
+    const updatedBrgy = await superadminApi.updateBarangay('b1', {
+      name: 'Barangay Renamed',
+      status: 'inactive',
+    })
+    expect(api.patch).toHaveBeenCalledWith('/superadmin/barangays/b1', {
+      name: 'Barangay Renamed',
+      status: 'inactive',
+    })
+    expect(updatedBrgy.status).toBe('inactive')
+
+    jest.mocked(api.delete).mockResolvedValueOnce({ id: 'b1', deleted: true })
+    const deletedBrgy = await superadminApi.deleteBarangay('b1')
+    expect(api.delete).toHaveBeenCalledWith('/superadmin/barangays/b1')
+    expect(deletedBrgy.deleted).toBe(true)
   })
 
-  it('validates and normalizes MAC addresses, filters machines, and handles machine overlays', async () => {
+  it('validates and normalizes MAC addresses, filters machines, and wires machine mutations', async () => {
     expect(sanitizeMacAddressInput('aa:bb cc😀:dd:ee:ff')).toBe('aa:bbcc:dd:ee:ff')
     expect(isValidMacAddress('aa:bb:cc:dd:ee:ff')).toBe(true)
     expect(isValidMacAddress('aabbccddeeff')).toBe(true)
@@ -322,18 +419,27 @@ describe('superadminApi backend integration & 404 fallback overlays', () => {
     expect(sortedByIdDesc.map((m) => m.id)).toEqual(['M2', 'M1'])
     expect(buildMachineExportRows(sampleMachines, brgyMap)[1][3]).toBe('Unallocated')
 
-    jest
-      .mocked(api.post)
-      .mockRejectedValueOnce(new ApiError(404, 'Cannot POST /superadmin/machines'))
-    const reg = await superadminApi.registerAndAllocateMachine(
-      { macAddress: 'AA:BB:CC:DD:EE:99', barangayId: 'brgy_176' },
-      { barangayName: 'Barangay 176' }
-    )
-    expect(reg.pendingBackend).toBe(true)
+    jest.mocked(api.post).mockResolvedValueOnce({
+      id: 'M_REAL',
+      barangayId: 'brgy_176',
+      macAddress: 'AA:BB:CC:DD:EE:88',
+      name: 'SAGANA-EE88',
+      status: 'offline',
+      createdAt: '2026-12-10T00:00:00.000Z',
+    })
+    const realReg = await superadminApi.registerAndAllocateMachine({
+      macAddress: 'AA:BB:CC:DD:EE:88',
+      barangayId: 'brgy_176',
+    })
+    expect(api.post).toHaveBeenCalledWith('/superadmin/machines', {
+      macAddress: 'AA:BB:CC:DD:EE:88',
+      barangayId: 'brgy_176',
+    })
+    expect(realReg.id).toBe('M_REAL')
 
     jest.mocked(api.get).mockResolvedValueOnce(sampleMachines)
-    const listed = await superadminApi.listMachines()
-    expect(listed.some((m) => m.macAddress === 'AA:BB:CC:DD:EE:99')).toBe(true)
+    const afterServerRemoval = await superadminApi.listMachines()
+    expect(afterServerRemoval.some((m) => m.id === 'M_REAL')).toBe(false)
 
     jest.mocked(api.delete).mockResolvedValueOnce({ success: true })
     const del = await superadminApi.deleteMachine('M1')
