@@ -6,6 +6,8 @@ export interface BarangayOption {
   code?: string | null
   status?: string
   createdAt?: string
+  userCount?: number
+  machineCount?: number
 }
 
 export interface CreateBarangayInput {
@@ -14,7 +16,8 @@ export interface CreateBarangayInput {
 }
 
 export interface UpdateBarangayInput {
-  name: string
+  name?: string
+  status?: 'active' | 'inactive'
 }
 
 export interface CreatedBarangayResult {
@@ -69,7 +72,6 @@ export interface DeleteAdminResult {
 export interface ResetAdminPasswordResult {
   emailSent: boolean
   temporaryPassword?: string
-  pendingBackend?: boolean
 }
 
 export interface SuperadminAuditLog {

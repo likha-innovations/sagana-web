@@ -25,6 +25,7 @@ export const superadminKeys = {
   barangays: ['superadmin', 'barangays'] as const,
   machines: ['superadmin', 'machines'] as const,
   machineBatches: (machineId: string) => ['superadmin', 'machine-batches', machineId] as const,
+  machineLogs: (machineId: string) => ['superadmin', 'machine-logs', machineId] as const,
   barangayCode: (barangayId: string) => ['superadmin', 'barangay-code', barangayId] as const,
   adminLogs: (actorId: string) => ['superadmin', 'admin-logs', actorId] as const,
   barangayLogs: (barangayId: string) => ['superadmin', 'barangay-logs', barangayId] as const,
@@ -43,9 +44,11 @@ export function useAdmins() {
 }
 
 export function useBarangays() {
+  const { isLoaded, isSignedIn, role } = useAuthContext()
   return useQuery<BarangayOption[]>({
     queryKey: superadminKeys.barangays,
     queryFn: superadminApi.listBarangays,
+    enabled: isLoaded && isSignedIn && role === 'superadmin',
     staleTime: 1000 * 60 * 5,
   })
 }
@@ -65,28 +68,16 @@ export function useUpdateAdmin() {
   const queryClient = useQueryClient()
 
   return useMutation<
-    { admin: Partial<AdminAccount>; pendingBackend: boolean },
+    AdminAccount,
     Error,
     { id: string; data: UpdateAdminInput }
   >({
     mutationFn: ({ id, data }) => superadminApi.updateAdmin(id, data),
-    onSuccess: (res, vars) => {
+    onSuccess: (updated, vars) => {
       queryClient.setQueryData<AdminAccount[]>(superadminKeys.admins, (prev) =>
-        prev?.map((item) =>
-          item.id === vars.id
-            ? {
-                ...item,
-                firstName: vars.data.firstName,
-                lastName: vars.data.lastName,
-                fullName: `${vars.data.firstName} ${vars.data.lastName}`.trim(),
-                ...res.admin,
-              }
-            : item
-        )
+        prev?.map((item) => (item.id === vars.id ? { ...item, ...updated } : item))
       )
-      if (!res.pendingBackend) {
-        void queryClient.invalidateQueries({ queryKey: superadminKeys.admins })
-      }
+      void queryClient.invalidateQueries({ queryKey: superadminKeys.admins })
     },
   })
 }
@@ -95,27 +86,16 @@ export function useUpdateAdminStatus() {
   const queryClient = useQueryClient()
 
   return useMutation<
-    { id: string; status: string; pendingBackend: boolean },
+    AdminAccount,
     Error,
     { id: string; status: 'active' | 'suspended' }
   >({
     mutationFn: ({ id, status }) => superadminApi.updateAdminStatus(id, status),
-    onSuccess: (res, vars) => {
+    onSuccess: (updated, vars) => {
       queryClient.setQueryData<AdminAccount[]>(superadminKeys.admins, (prev) =>
-        prev?.map((item) =>
-          item.id === vars.id
-            ? {
-                ...item,
-                status: vars.status,
-                archivedAt:
-                  vars.status === 'suspended' ? new Date().toISOString() : null,
-              }
-            : item
-        )
+        prev?.map((item) => (item.id === vars.id ? { ...item, ...updated } : item))
       )
-      if (!res.pendingBackend) {
-        void queryClient.invalidateQueries({ queryKey: superadminKeys.admins })
-      }
+      void queryClient.invalidateQueries({ queryKey: superadminKeys.admins })
     },
   })
 }
@@ -168,27 +148,25 @@ export function useUpdateBarangay() {
   const queryClient = useQueryClient()
 
   return useMutation<
-    { barangay: Partial<BarangayOption>; pendingBackend: boolean },
+    BarangayOption,
     Error,
     { id: string; data: UpdateBarangayInput }
   >({
     mutationFn: ({ id, data }) => superadminApi.updateBarangay(id, data),
-    onSuccess: (res, vars) => {
+    onSuccess: (updated, vars) => {
       queryClient.setQueryData<BarangayOption[]>(superadminKeys.barangays, (prev) =>
         prev
-          ?.map((b) => (b.id === vars.id ? { ...b, name: vars.data.name, ...res.barangay } : b))
+          ?.map((b) => (b.id === vars.id ? { ...b, ...updated } : b))
           .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
       )
       queryClient.setQueryData<AdminAccount[]>(superadminKeys.admins, (prev) =>
         prev?.map((a) =>
-          a.barangayId === vars.id && a.barangay
-            ? { ...a, barangay: { ...a.barangay, name: vars.data.name } }
+          a.barangayId === vars.id && a.barangay && updated.name
+            ? { ...a, barangay: { ...a.barangay, name: updated.name } }
             : a
         )
       )
-      if (!res.pendingBackend) {
-        void queryClient.invalidateQueries({ queryKey: superadminKeys.barangays })
-      }
+      void queryClient.invalidateQueries({ queryKey: superadminKeys.barangays })
     },
   })
 }
@@ -197,18 +175,16 @@ export function useDeleteBarangay() {
   const queryClient = useQueryClient()
 
   return useMutation<
-    { id: string; deleted: boolean; pendingBackend: boolean },
+    { id: string; deleted: boolean },
     Error,
     string
   >({
     mutationFn: (id) => superadminApi.deleteBarangay(id),
-    onSuccess: (res, id) => {
+    onSuccess: (_res, id) => {
       queryClient.setQueryData<BarangayOption[]>(superadminKeys.barangays, (prev) =>
         prev?.filter((b) => b.id !== id)
       )
-      if (!res.pendingBackend) {
-        void queryClient.invalidateQueries({ queryKey: superadminKeys.barangays })
-      }
+      void queryClient.invalidateQueries({ queryKey: superadminKeys.barangays })
     },
   })
 }
@@ -300,32 +276,33 @@ export function useMachineBatches(machineId?: string) {
   })
 }
 
+export function useMachineAuditLogs(machineId?: string) {
+  const { isLoaded, isSignedIn, role } = useAuthContext()
+  return useQuery<SuperadminAuditLog[]>({
+    queryKey: superadminKeys.machineLogs(machineId ?? ''),
+    queryFn: () => superadminApi.listMachineAuditLogs(machineId as string),
+    enabled: Boolean(machineId) && isLoaded && isSignedIn && role === 'superadmin',
+    staleTime: 1000 * 30,
+  })
+}
+
 export function useRegisterMachine() {
   const queryClient = useQueryClient()
 
   return useMutation<
-    { machine: SuperadminMachine; pendingBackend: boolean },
+    SuperadminMachine,
     Error,
-    RegisterAndAllocateMachineInput & {
-      barangayName?: string
-      allocatedByName?: string
-    }
+    RegisterAndAllocateMachineInput
   >({
-    mutationFn: ({ macAddress, barangayId, barangayName, allocatedByName }) =>
-      superadminApi.registerAndAllocateMachine(
-        { macAddress, barangayId },
-        { barangayName, allocatedByName }
-      ),
-    onSuccess: (res) => {
+    mutationFn: (input) => superadminApi.registerAndAllocateMachine(input),
+    onSuccess: (created) => {
       queryClient.setQueryData<SuperadminMachine[]>(superadminKeys.machines, (prev) => {
-        const filtered = (prev ?? []).filter((m) => m.id !== res.machine.id)
-        return [res.machine, ...filtered]
+        const filtered = (prev ?? []).filter((m) => m.id !== created.id)
+        return [created, ...filtered]
       })
-      if (!res.pendingBackend) {
-        void queryClient.invalidateQueries({ queryKey: superadminKeys.machines })
-      }
+      void queryClient.invalidateQueries({ queryKey: superadminKeys.machines })
       void queryClient.invalidateQueries({
-        queryKey: superadminKeys.barangayMachines(res.machine.barangayId ?? ''),
+        queryKey: superadminKeys.barangayMachines(created.barangayId ?? ''),
       })
     },
   })
@@ -335,18 +312,16 @@ export function useDeleteMachine() {
   const queryClient = useQueryClient()
 
   return useMutation<
-    { id: string; deleted: boolean; pendingBackend: boolean },
+    { id: string; deleted: boolean },
     Error,
     string
   >({
     mutationFn: (id) => superadminApi.deleteMachine(id),
-    onSuccess: (res, id) => {
+    onSuccess: (_res, id) => {
       queryClient.setQueryData<SuperadminMachine[]>(superadminKeys.machines, (prev) =>
         prev?.filter((m) => m.id !== id)
       )
-      if (!res.pendingBackend) {
-        void queryClient.invalidateQueries({ queryKey: superadminKeys.machines })
-      }
+      void queryClient.invalidateQueries({ queryKey: superadminKeys.machines })
     },
   })
 }
