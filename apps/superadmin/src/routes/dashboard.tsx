@@ -80,7 +80,7 @@ export function DashboardPage() {
 
   const overviewCards: StatCardItem[] = [
     { label: 'Barangays', value: barangays.length, icon: Building2 },
-    { label: 'Admin Accounts', value: admins.length, icon: ShieldCheck },
+    { label: 'Admin Accounts', value: activeAdmins.length, icon: ShieldCheck },
     { label: 'Pending Activation', value: pendingCount, icon: Clock },
   ]
 

@@ -26,27 +26,36 @@ export interface AdminSummaryCounts {
   suspended: number
 }
 
+function matchesAdminScope(
+  admin: AdminAccount,
+  { search, barangayId, dateRange }: Omit<AdminFilterCriteria, 'status'>
+): boolean {
+  const q = search.trim().toLowerCase()
+  const name = getAdminDisplayName(admin).toLowerCase()
+  const matchesSearch =
+    !q || name.includes(q) || admin.id.toLowerCase().includes(q)
+
+  const matchesBarangay =
+    !barangayId || barangayId === 'all' || admin.barangayId === barangayId
+
+  const matchesDate = isDateInSuperadminRange(admin.createdAt, dateRange)
+
+  return matchesSearch && matchesBarangay && matchesDate
+}
+
 export function filterAdminsForSummary(
   admins: AdminAccount[],
   { search, status, barangayId, dateRange }: AdminFilterCriteria
 ): AdminAccount[] {
-  const q = search.trim().toLowerCase()
   return admins.filter((admin) => {
-    const name = getAdminDisplayName(admin).toLowerCase()
-    const matchesSearch =
-      !q || name.includes(q) || admin.id.toLowerCase().includes(q)
-
-    const matchesBarangay =
-      !barangayId || barangayId === 'all' || admin.barangayId === barangayId
-
-    const matchesDate = isDateInSuperadminRange(admin.createdAt, dateRange)
-
+    if (!matchesAdminScope(admin, { search, barangayId, dateRange })) {
+      return false
+    }
     const isSuspended = admin.status === 'suspended'
-    const matchesStatus =
+    return (
       status === 'all' ||
       (status === 'suspended' ? isSuspended : !isSuspended)
-
-    return matchesSearch && matchesBarangay && matchesDate && matchesStatus
+    )
   })
 }
 
@@ -68,28 +77,13 @@ export function filterAdminsForTable(
   admins: AdminAccount[],
   criteria: AdminFilterCriteria
 ): AdminAccount[] {
-  const q = criteria.search.trim().toLowerCase()
   return admins.filter((admin) => {
-    const name = getAdminDisplayName(admin).toLowerCase()
-    const matchesSearch =
-      !q || name.includes(q) || admin.id.toLowerCase().includes(q)
-
-    const matchesBarangay =
-      !criteria.barangayId ||
-      criteria.barangayId === 'all' ||
-      admin.barangayId === criteria.barangayId
-
-    const matchesDate = isDateInSuperadminRange(admin.createdAt, criteria.dateRange)
-
+    if (!matchesAdminScope(admin, criteria)) {
+      return false
+    }
     const isSuspended = admin.status === 'suspended'
-    const matchesStatus =
-      criteria.status === 'all'
-        ? !isSuspended
-        : criteria.status === 'suspended'
-          ? isSuspended
-          : !isSuspended
-
-    return matchesSearch && matchesBarangay && matchesDate && matchesStatus
+    if (criteria.status === 'all') return !isSuspended
+    return criteria.status === 'suspended' ? isSuspended : !isSuspended
   })
 }
 

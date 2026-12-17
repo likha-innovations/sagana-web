@@ -197,6 +197,12 @@ export function exportTablePdf({
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+  } else {
+    try {
+      newTab.opener = null
+    } catch {
+      // Ignore read-only opener implementations
+    }
   }
 
   setTimeout(() => {
