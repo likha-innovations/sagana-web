@@ -26,6 +26,7 @@ import {
   useBarangayOperators,
   useDeleteBarangay,
   useDeleteMachine,
+  useMachineAuditLogs,
   useMachineBatches,
   useResetAdminPassword,
   useRotateBarangayCode,
@@ -185,15 +186,11 @@ function AdminDetailModalContent({
       return
     }
     try {
-      const res = await updateAdminMutation.mutateAsync({
+      await updateAdminMutation.mutateAsync({
         id: admin.id,
         data: { firstName: firstName.trim(), lastName: lastName.trim() },
       })
-      toast.success(
-        res.pendingBackend
-          ? 'Admin name updated locally (backend endpoint pending)'
-          : 'Admin details updated'
-      )
+      toast.success('Admin details updated')
       onClose()
     } catch (err: unknown) {
       toast.error(
@@ -204,16 +201,12 @@ function AdminDetailModalContent({
 
   const handleConfirmSuspend = async () => {
     try {
-      const res = await updateStatusMutation.mutateAsync({
+      await updateStatusMutation.mutateAsync({
         id: admin.id,
         status: 'suspended',
       })
       setShowSuspendConfirm(false)
-      toast.success(
-        res.pendingBackend
-          ? `${getAdminDisplayName(admin)} suspended locally (backend endpoint pending)`
-          : `${getAdminDisplayName(admin)} has been suspended`
-      )
+      toast.success(`${getAdminDisplayName(admin)} has been suspended`)
       onClose()
     } catch (err: unknown) {
       setShowSuspendConfirm(false)
@@ -226,12 +219,12 @@ function AdminDetailModalContent({
   const handleHelpResetPassword = async () => {
     try {
       const res = await resetPasswordMutation.mutateAsync(admin.id)
-      if (res.pendingBackend) {
-        toast.info(
-          `Password reset request queued for ${admin.email} (backend endpoint pending)`
-        )
-      } else {
+      if (res.emailSent) {
         toast.success(`New temporary password sent to ${admin.email}`)
+      } else {
+        toast.info(
+          `Password reset for ${admin.email}, but email delivery failed.`
+        )
       }
     } catch (err: unknown) {
       toast.error(
@@ -557,7 +550,13 @@ function BarangayDetailModalContent({
   admins: AdminAccount[]
   onClose: () => void
 }) {
+  const initialStatus: 'active' | 'inactive' =
+    (barangay.status ?? 'active').toLowerCase() === 'inactive'
+      ? 'inactive'
+      : 'active'
+
   const [name, setName] = useState(barangay.name)
+  const [status, setStatus] = useState<'active' | 'inactive'>(initialStatus)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -588,24 +587,25 @@ function BarangayDetailModalContent({
   })
 
   const hasNameChanged = name.trim() !== barangay.name.trim()
+  const hasStatusChanged = status !== initialStatus
+  const hasChanges = hasNameChanged || hasStatusChanged
   const isNameValid = name.trim().length > 0 && name.trim().length <= 120
   const registrationCode = codeData?.code ?? barangay.code ?? '—'
 
-  const handleSaveName = async () => {
+  const handleSaveChanges = async () => {
     if (!isNameValid) {
       toast.error('Barangay name must be between 1 and 120 characters')
       return
     }
     try {
-      const res = await updateBarangayMutation.mutateAsync({
+      await updateBarangayMutation.mutateAsync({
         id: barangay.id,
-        data: { name: name.trim() },
+        data: {
+          ...(hasNameChanged ? { name: name.trim() } : {}),
+          ...(hasStatusChanged ? { status } : {}),
+        },
       })
-      toast.success(
-        res.pendingBackend
-          ? 'Barangay name updated locally (backend endpoint pending)'
-          : 'Barangay updated'
-      )
+      toast.success('Barangay updated')
       onClose()
     } catch (err: unknown) {
       toast.error(
@@ -627,13 +627,9 @@ function BarangayDetailModalContent({
 
   const handleConfirmDelete = async () => {
     try {
-      const res = await deleteBarangayMutation.mutateAsync(barangay.id)
+      await deleteBarangayMutation.mutateAsync(barangay.id)
       setShowDeleteConfirm(false)
-      toast.success(
-        res.pendingBackend
-          ? `Barangay "${barangay.name}" removed locally (backend endpoint pending)`
-          : `Barangay "${barangay.name}" deleted`
-      )
+      toast.success(`Barangay "${barangay.name}" deleted`)
       onClose()
     } catch (err: unknown) {
       setShowDeleteConfirm(false)
@@ -678,7 +674,7 @@ function BarangayDetailModalContent({
           </div>
 
           <div className="px-5 sm:px-8 pt-5 sm:pt-6 pb-6 sm:pb-8 space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
                   htmlFor="barangay-detail-name"
@@ -698,6 +694,40 @@ function BarangayDetailModalContent({
                   }}
                   className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs font-medium text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
+              </div>
+
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-foreground mb-1.5">
+                  Status
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-label="Barangay status"
+                  className="grid grid-cols-2 gap-1.5 h-11 sm:h-12 rounded-[14px] sm:rounded-[18px] border border-border p-1"
+                >
+                  {(['active', 'inactive'] as const).map((option) => {
+                    const selected = status === option
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        disabled={isBusy}
+                        onClick={() => setStatus(option)}
+                        className={`rounded-[10px] sm:rounded-[14px] text-xs font-semibold capitalize transition-colors cursor-pointer disabled:opacity-50 ${
+                          selected
+                            ? option === 'active'
+                              ? 'bg-[#E4F4D6] text-[#3D7826]'
+                              : 'bg-[#F2F1EB] text-foreground'
+                            : 'text-text-email hover:bg-black/5'
+                        }`}
+                      >
+                        {option}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
 
               <div className="min-w-0">
@@ -853,10 +883,10 @@ function BarangayDetailModalContent({
                 <span>Delete Barangay</span>
               </button>
 
-              {hasNameChanged && (
+              {hasChanges && (
                 <button
                   type="button"
-                  onClick={() => void handleSaveName()}
+                  onClick={() => void handleSaveChanges()}
                   disabled={!isNameValid || updateBarangayMutation.isPending}
                   className="inline-flex h-10 items-center gap-1.5 rounded-[14px] bg-primary px-5 text-xs font-semibold text-white hover:bg-[#627515] transition-colors cursor-pointer disabled:opacity-50"
                 >
@@ -921,6 +951,18 @@ interface MachineDetailModalProps {
   onClose: () => void
 }
 
+function resolveAuditActorUserRef(
+  log?: SuperadminAuditLog | null
+): SuperadminMachine['registeredBy'] {
+  if (!log?.actor) return log?.actorId ?? null
+  return {
+    id: log.actor.id,
+    firstName: log.actor.firstName,
+    lastName: log.actor.lastName,
+    email: log.actor.email,
+  }
+}
+
 function MachineDetailModalContent({
   machine,
   barangayName,
@@ -934,11 +976,30 @@ function MachineDetailModalContent({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
   const { data: batches = [], isLoading: isBatchesLoading } = useMachineBatches(machine.id)
+  const { data: machineLogs = [] } = useMachineAuditLogs(machine.id)
   const deleteMachineMutation = useDeleteMachine()
 
-  const allocated = isMachineAllocated(machine)
+  const hydratedMachine = useMemo<SuperadminMachine>(() => {
+    const registerLogs = machineLogs.filter((l) => l.action === 'machine.register')
+    const operatorRegisterLog = registerLogs.find(
+      (l) => l.actorRole !== 'superadmin'
+    )
+    const superadminAllocateLog = registerLogs.find(
+      (l) => l.actorRole === 'superadmin'
+    )
+
+    return {
+      ...machine,
+      registeredBy:
+        machine.registeredBy ?? resolveAuditActorUserRef(operatorRegisterLog),
+      allocatedBy:
+        machine.allocatedBy ?? resolveAuditActorUserRef(superadminAllocateLog),
+    }
+  }, [machine, machineLogs])
+
+  const allocated = isMachineAllocated(hydratedMachine)
   const resolvedBarangay = allocated
-    ? barangayName || machine.barangay?.name || machine.barangayId || '--'
+    ? barangayName || hydratedMachine.barangay?.name || hydratedMachine.barangayId || '--'
     : 'Not Allocated'
 
   useDialogFocus({
@@ -949,12 +1010,8 @@ function MachineDetailModalContent({
 
   const handleConfirmDelete = async () => {
     try {
-      const res = await deleteMachineMutation.mutateAsync(machine.id)
-      toast.success(
-        `Machine ${machine.id} deleted${
-          res.pendingBackend ? ' (backend endpoint pending)' : ''
-        }`
-      )
+      await deleteMachineMutation.mutateAsync(hydratedMachine.id)
+      toast.success(`Machine ${hydratedMachine.id} deleted`)
       setShowDeleteConfirm(false)
       onClose()
     } catch (err: unknown) {
@@ -965,10 +1022,18 @@ function MachineDetailModalContent({
   const handleExport = (format: 'pdf' | 'csv') => {
     try {
       if (format === 'pdf') {
-        exportSingleMachinePdf({ machine, batches, barangayName: resolvedBarangay })
+        exportSingleMachinePdf({
+          machine: hydratedMachine,
+          batches,
+          barangayName: resolvedBarangay,
+        })
         toast.success('Machine report exported as PDF')
       } else {
-        exportSingleMachineCsv({ machine, batches, barangayName: resolvedBarangay })
+        exportSingleMachineCsv({
+          machine: hydratedMachine,
+          batches,
+          barangayName: resolvedBarangay,
+        })
         toast.success('Machine report exported as Spreadsheet (CSV)')
       }
     } catch (err: unknown) {
@@ -1051,7 +1116,7 @@ function MachineDetailModalContent({
                   Machine Name
                 </span>
                 <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-foreground font-medium truncate">
-                  {getMachineDisplayName(machine)}
+                  {getMachineDisplayName(hydratedMachine)}
                 </div>
               </div>
 
@@ -1069,7 +1134,7 @@ function MachineDetailModalContent({
                   Registered By
                 </span>
                 <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate">
-                  {getMachineRegisteredByName(machine)}
+                  {getMachineRegisteredByName(hydratedMachine)}
                 </div>
               </div>
 
@@ -1078,7 +1143,7 @@ function MachineDetailModalContent({
                   Allocated By
                 </span>
                 <div className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate">
-                  {getMachineAllocatedByName(machine)}
+                  {getMachineAllocatedByName(hydratedMachine)}
                 </div>
               </div>
 
