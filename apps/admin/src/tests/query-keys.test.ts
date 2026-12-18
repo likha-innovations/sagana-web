@@ -39,6 +39,12 @@ describe('Query Key Factories', () => {
       'list',
       { page: 2 },
     ])
+    expect(batchKeys.readings('b-1', { limit: 500 })).toEqual([
+      'batches',
+      'readings',
+      'b-1',
+      { limit: 500 },
+    ])
   })
 
   it('generates consistent operator query keys', () => {

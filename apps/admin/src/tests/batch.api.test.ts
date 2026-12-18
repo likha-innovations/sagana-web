@@ -1,4 +1,10 @@
-import { fetchBatches, fetchBatchStats, fetchBatchTemperature, batchApi } from '@/api/batch.api'
+import {
+  fetchBatches,
+  fetchBatchReadings,
+  fetchBatchStats,
+  fetchBatchTemperature,
+  batchApi,
+} from '@/api/batch.api'
 import {
   type CompostBatch,
   getBatchPhase,
@@ -222,6 +228,33 @@ describe('batch.api', () => {
       )
       expect(readings).toHaveLength(1000)
       expect(readings[readings.length - 1].temperature).toBe(40.2)
+    })
+  })
+
+  describe('fetchBatchReadings', () => {
+    it('fetches sensor readings scoped to a batch id', async () => {
+      jest.mocked(api.get).mockResolvedValueOnce({
+        sensors: [{ id: 's-1', machineId: 'm-1', sensorType: 'temperature', status: 'active' }],
+        readings: [
+          {
+            id: 'reading:1',
+            machineId: 'm-1',
+            batchId: 'CB2610QC1001',
+            recordedAt: '2026-10-02T08:00:00.000Z',
+            temperature: 48.5,
+            moisture: 54.2,
+            oxygen: 17.8,
+            co2: 720,
+          },
+        ],
+        hasMore: false,
+      })
+
+      const res = await fetchBatchReadings('CB2610QC1001', { limit: 500 })
+      expect(api.get).toHaveBeenCalledWith('/batches/CB2610QC1001/readings?limit=500')
+      expect(res.readings).toHaveLength(1)
+      expect(res.readings[0].batchId).toBe('CB2610QC1001')
+      expect(res.readings[0].co2).toBe(720)
     })
   })
 })

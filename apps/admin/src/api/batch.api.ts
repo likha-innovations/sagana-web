@@ -5,6 +5,11 @@ import { createLogger } from '@sagana/shared/lib/logger'
 import { paginateList } from '@sagana/shared/lib/utils'
 import { getOperatorName, type OperatorAccount } from '@/types/operator'
 import {
+  machineReadingsResponseSchema,
+  type MachineReadingsQueryParams,
+  type MachineReadingsResponse,
+} from '@/types/machine'
+import {
   type CompostBatch,
   type BatchTemperatureReading,
   type BatchStatsData,
@@ -56,6 +61,29 @@ export const batchApi = {
     const raw = await api.get<unknown>(`/batches/${encodeURIComponent(id)}`)
     return compostBatchSchema.parse(raw)
   },
+  getReadings: async (
+    id: string,
+    params: MachineReadingsQueryParams = {}
+  ): Promise<MachineReadingsResponse> => {
+    const search = new URLSearchParams()
+    if (params.startDate) search.set('startDate', params.startDate)
+    if (params.endDate) search.set('endDate', params.endDate)
+    if (params.offset !== undefined) search.set('offset', String(params.offset))
+    search.set('limit', String(params.limit ?? 200))
+
+    const qs = search.toString()
+    const raw = await api.get<unknown>(
+      `/batches/${encodeURIComponent(id)}/readings${qs ? `?${qs}` : ''}`
+    )
+    return machineReadingsResponseSchema.parse(raw)
+  },
+}
+
+export async function fetchBatchReadings(
+  batchId: string,
+  params: MachineReadingsQueryParams = {}
+): Promise<MachineReadingsResponse> {
+  return batchApi.getReadings(batchId, params)
 }
 
 export async function fetchBatches(

@@ -9,7 +9,7 @@ import {
   YAxis,
 } from 'recharts'
 import { Activity, Droplets, Flame, RefreshCw, Wind } from 'lucide-react'
-import { useMachineReadings } from '@/hooks/use-machines'
+import { useBatchReadings } from '@/hooks/use-batches'
 import { useSocketContext } from '@sagana/shared/hooks/use-socket-context'
 import {
   computeSeriesStats,
@@ -21,7 +21,6 @@ import {
 import type { Machine, MachineSensorReading } from '@/types/machine'
 
 type MetricFilter = 'all' | SensorMetricKey
-type TimeRangeKey = '24h' | '7d' | '30d' | 'all'
 
 interface SensorConfig {
   key: SensorMetricKey
@@ -71,13 +70,6 @@ const SENSOR_CONFIGS: readonly SensorConfig[] = [
     icon: Activity,
   },
 ] as const
-
-const TIME_RANGES: ReadonlyArray<{ key: TimeRangeKey; label: string; ms?: number }> = [
-  { key: '24h', label: '24H', ms: 24 * 60 * 60 * 1000 },
-  { key: '7d', label: '7D', ms: 7 * 24 * 60 * 60 * 1000 },
-  { key: '30d', label: '30D', ms: 30 * 24 * 60 * 60 * 1000 },
-  { key: 'all', label: 'All' },
-]
 
 interface ChartPoint {
   timestamp: number
@@ -271,48 +263,49 @@ function SensorChartCard({
   )
 }
 
+export interface MachineBatchSummary {
+  id: string
+  startDate: string
+  status: 'In progress' | 'Completed'
+}
+
 interface MachineSensorsSectionProps {
   machine: Machine
+  batch: MachineBatchSummary
   isOpen: boolean
 }
 
-export function MachineSensorsSection({ machine, isOpen }: MachineSensorsSectionProps) {
+const BATCH_READINGS_QUERY_PARAMS = { limit: 500 } as const
+
+export function MachineSensorsSection({
+  machine,
+  batch,
+  isOpen,
+}: MachineSensorsSectionProps) {
   const [selectedMetric, setSelectedMetric] = useState<MetricFilter>('all')
-  const [timeRange, setTimeRange] = useState<TimeRangeKey>('all')
   const { lastTelemetry } = useSocketContext()
+  const isActiveBatch = batch.status === 'In progress'
 
-  const queryParams = useMemo(() => {
-    const rangeDef = TIME_RANGES.find((r) => r.key === timeRange)
-    if (!rangeDef?.ms) {
-      return { limit: 500 }
-    }
-    const anchorNow = new Date()
-    anchorNow.setSeconds(0, 0)
-    return {
-      startDate: new Date(anchorNow.getTime() - rangeDef.ms).toISOString(),
-      limit: 500,
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeRange, machine.id, isOpen])
-
-  const { data, isLoading, isError, refetch } = useMachineReadings(
-    isOpen ? machine.id : undefined,
-    queryParams
+  const { data, isLoading, isError, refetch } = useBatchReadings(
+    isOpen ? batch.id : undefined,
+    BATCH_READINGS_QUERY_PARAMS
   )
 
   const liveSnapshot = useMemo(() => {
-    if (!lastTelemetry || lastTelemetry.machineId !== machine.id) return null
+    if (!isActiveBatch || !lastTelemetry || lastTelemetry.machineId !== machine.id) {
+      return null
+    }
     const metrics = extractLiveTelemetryMetrics(lastTelemetry)
     if (!metrics) return null
     return {
       timestamp: lastTelemetry.timestamp,
       metrics,
     }
-  }, [lastTelemetry, machine.id])
+  }, [isActiveBatch, lastTelemetry, machine.id])
 
   const combinedReadings = useMemo<MachineSensorReading[]>(() => {
     const base = data?.readings ?? []
-    if (!liveSnapshot?.timestamp) return base
+    if (!isActiveBatch || !liveSnapshot?.timestamp) return base
 
     const liveTs = Date.parse(liveSnapshot.timestamp)
     if (Number.isNaN(liveTs)) return base
@@ -328,13 +321,13 @@ export function MachineSensorsSection({ machine, isOpen }: MachineSensorsSection
       {
         id: `live:${liveTs}`,
         machineId: machine.id,
-        batchId: null,
+        batchId: batch.id,
         recordedAt: liveSnapshot.timestamp,
         ...liveSnapshot.metrics,
       },
       ...base,
     ]
-  }, [data?.readings, liveSnapshot, machine.id])
+  }, [data?.readings, isActiveBatch, liveSnapshot, machine.id, batch.id])
 
   const seriesByMetric = useMemo(() => {
     return {
@@ -347,41 +340,43 @@ export function MachineSensorsSection({ machine, isOpen }: MachineSensorsSection
 
   const latestValues = useMemo<Record<SensorMetricKey, number | null>>(() => {
     const newestReading = combinedReadings[0]
-    const liveMetrics = liveSnapshot?.metrics
+    const liveMetrics = isActiveBatch ? liveSnapshot?.metrics : undefined
+    const machineFallback = isActiveBatch ? machine.latestReadings : undefined
     return {
       temperature:
         liveMetrics?.temperature ??
-        machine.latestReadings?.temperature ??
+        machineFallback?.temperature ??
         newestReading?.temperature ??
         null,
       moisture:
         liveMetrics?.moisture ??
-        machine.latestReadings?.moisture ??
+        machineFallback?.moisture ??
         newestReading?.moisture ??
         null,
       oxygen:
         liveMetrics?.oxygen ??
-        machine.latestReadings?.oxygen ??
+        machineFallback?.oxygen ??
         newestReading?.oxygen ??
         null,
       co2:
         liveMetrics?.co2 ??
-        machine.latestReadings?.co2 ??
+        machineFallback?.co2 ??
         newestReading?.co2 ??
         null,
     }
-  }, [combinedReadings, liveSnapshot, machine.latestReadings])
+  }, [combinedReadings, isActiveBatch, liveSnapshot, machine.latestReadings])
 
   const updatedLabel = useMemo(() => {
-    const iso =
-      liveSnapshot?.timestamp ??
-      machine.latestReadings?.updatedAt ??
-      combinedReadings[0]?.recordedAt
+    const iso = isActiveBatch
+      ? (liveSnapshot?.timestamp ??
+        machine.latestReadings?.updatedAt ??
+        combinedReadings[0]?.recordedAt)
+      : combinedReadings[0]?.recordedAt
     if (!iso) return null
     return formatTooltipTimestamp(iso)
-  }, [liveSnapshot, machine.latestReadings?.updatedAt, combinedReadings])
+  }, [isActiveBatch, liveSnapshot, machine.latestReadings?.updatedAt, combinedReadings])
 
-  const details = machine.latestReadings?.details
+  const details = isActiveBatch ? machine.latestReadings?.details : undefined
   const visibleConfigs =
     selectedMetric === 'all'
       ? SENSOR_CONFIGS
@@ -389,42 +384,11 @@ export function MachineSensorsSection({ machine, isOpen }: MachineSensorsSection
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <label className="block text-xs font-bold text-foreground">
-            Sensor readings
-          </label>
-          {updatedLabel && (
-            <p className="text-[11px] text-text-email mt-0.5">
-              Last updated {updatedLabel}
-            </p>
-          )}
-        </div>
-
-        <div
-          className="inline-flex items-center rounded-[12px] border border-border bg-transparent p-0.5"
-          role="group"
-          aria-label="Sensor time range"
-        >
-          {TIME_RANGES.map((range) => {
-            const active = timeRange === range.key
-            return (
-              <button
-                key={range.key}
-                type="button"
-                onClick={() => setTimeRange(range.key)}
-                className={`px-2.5 py-1 rounded-[10px] text-[11px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-brand-100 text-brand-700 font-bold'
-                    : 'text-text-email hover:text-foreground'
-                }`}
-              >
-                {range.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      {updatedLabel && (
+        <p className="text-[11px] text-text-email">
+          Last updated {updatedLabel}
+        </p>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {SENSOR_CONFIGS.map((cfg) => {
@@ -566,7 +530,7 @@ export function MachineSensorsSection({ machine, isOpen }: MachineSensorsSection
               points={seriesByMetric[cfg.key]}
               expanded={selectedMetric !== 'all'}
               isLoading={isLoading}
-              gradientId={`machine-sensor-${machine.id.replace(/[^a-zA-Z0-9_-]/g, '')}-${cfg.key}`}
+              gradientId={`machine-sensor-${machine.id.replace(/[^a-zA-Z0-9_-]/g, '')}-${batch.id.replace(/[^a-zA-Z0-9_-]/g, '')}-${cfg.key}`}
             />
           ))}
         </div>
