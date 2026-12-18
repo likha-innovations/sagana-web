@@ -84,7 +84,11 @@ export function SignInPage() {
 
       setHasError(true)
       const rawMessage = (err as Error)?.message || ''
-      if (/too many/i.test(rawMessage)) {
+      if (/suspended|banned/i.test(rawMessage)) {
+        const msg = 'Your account has been suspended. Contact your administrator.'
+        setErrorMessage(msg)
+        toast.error(msg)
+      } else if (/too many/i.test(rawMessage)) {
         const msg = 'Too many failed attempts, you may try again later'
         setErrorMessage(msg)
         toast.error(msg)

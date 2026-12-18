@@ -11,6 +11,7 @@ import {
   resetPasswordConfirmSchema,
 } from '../types/auth'
 import { userApi } from '../api/user.api'
+import { ApiError } from '../types/api'
 import { setAuthTokenGetter } from '../lib/auth-token'
 import { createLogger } from '../lib/logger'
 import {
@@ -27,6 +28,27 @@ import {
 import { AuthContext, type AuthContextType, type ResetPrepStatus } from './auth-context-instance'
 
 const logger = createLogger('AuthContext')
+
+const SUSPENDED_ACCOUNT_MESSAGE =
+  'Your account has been suspended. Contact your administrator.'
+
+function isSuspendedApiError(err: unknown): boolean {
+  return err instanceof ApiError && err.statusCode === 403 && /suspended/i.test(err.message)
+}
+
+function isClerkBannedError(err: unknown): boolean {
+  const clerkErr = err as {
+    message?: string
+    errors?: Array<{ code?: string; message?: string; longMessage?: string }>
+  }
+  const hasBannedCode = clerkErr?.errors?.some(
+    (e) =>
+      e.code === 'user_banned' ||
+      /banned|suspended/i.test(e.message || '') ||
+      /banned|suspended/i.test(e.longMessage || '')
+  )
+  return Boolean(hasBannedCode || /banned|suspended/i.test(clerkErr?.message || ''))
+}
 
 export type { ResetPrepStatus }
 
@@ -98,6 +120,14 @@ export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProvide
         }
       } catch (err) {
         logger.warn('Failed to fetch DB user profile from /me', err)
+        if (isSuspendedApiError(err)) {
+          logger.warn('Signed-in user is suspended; clearing session')
+          await clerkSignOut(() => {})
+          clearSessionPersistence()
+          if (isMounted) {
+            setDbUser(null)
+          }
+        }
       } finally {
         if (isMounted) {
           setIsProfileFetched(true)
@@ -109,7 +139,7 @@ export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProvide
     return () => {
       isMounted = false
     }
-  }, [isSignedIn, needsSessionExpiry, getToken])
+  }, [isSignedIn, needsSessionExpiry, getToken, clerkSignOut])
 
   const isLoaded =
     authLoaded &&
@@ -227,6 +257,9 @@ export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProvide
             }
           } catch (profileErr) {
             logger.warn('Failed to fetch DB user profile from /me during sign in', profileErr)
+            if (isSuspendedApiError(profileErr)) {
+              verifiedStatus = 'suspended'
+            }
           }
 
           if (!verifiedRole || !verifiedStatus) {
@@ -240,6 +273,15 @@ export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProvide
             if (!verifiedStatus && typeof publicMeta.status === 'string') {
               verifiedStatus = publicMeta.status
             }
+          }
+
+          if (verifiedStatus === 'suspended') {
+            logger.warn(`User ${email} is suspended. Rejecting sign-in.`)
+            await clerkSignOut(() => {})
+            clearSessionPersistence()
+            setDbUser(null)
+            setIsProfileFetched(false)
+            throw new Error(SUSPENDED_ACCOUNT_MESSAGE)
           }
 
           if (verifiedRole && !allowedRoles.includes(verifiedRole as UserRole)) {
@@ -262,6 +304,9 @@ export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProvide
         )
       } catch (err: unknown) {
         logger.error(`Sign in error for ${email}`, err)
+        if (isClerkBannedError(err)) {
+          throw new Error(SUSPENDED_ACCOUNT_MESSAGE, { cause: err })
+        }
         throw err
       } finally {
         setIsActionLoading(false)
