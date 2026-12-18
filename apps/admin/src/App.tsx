@@ -28,8 +28,8 @@ const publicRoutes = [
 ]
 
 const fallbackRoutes = [
-  { path: '/', element: <Navigate to="/sign-in" replace /> },
-  { path: '*', element: <Navigate to="/sign-in" replace /> },
+  { path: '/', element: <Navigate to="/admin" replace /> },
+  { path: '*', element: <Navigate to="/admin" replace /> },
 ]
 
 function AuthGuard() {

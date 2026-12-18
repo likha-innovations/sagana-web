@@ -21,6 +21,14 @@ export function SignInPage() {
   const [keepSignedIn, setKeepSignedIn] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
+  if (!isLoaded) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    )
+  }
+
   if (isLoaded && isSignedIn && role === 'superadmin') {
     return <Navigate to="/superadmin" replace />
   }
