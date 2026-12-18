@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { fetchAuditLogs } from '@sagana/shared/api/audit-log'
 import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
+import type {
+  AuditLogListResponse,
+  AuditLogQueryParams,
+} from '@sagana/shared/types/audit-log'
 import { superadminApi } from '@/api/superadmin.api'
 import type {
   AdminAccount,
@@ -32,6 +37,7 @@ export const superadminKeys = {
   barangayMachinesAll: ['superadmin', 'barangay-machines'] as const,
   barangayMachines: (barangayId: string) => ['superadmin', 'barangay-machines', barangayId] as const,
   barangayOperators: (barangayId: string) => ['superadmin', 'barangay-operators', barangayId] as const,
+  auditLogs: (params: AuditLogQueryParams = {}) => ['superadmin', 'audit-logs', params] as const,
 }
 
 export function useAdmins() {
@@ -331,5 +337,15 @@ export function useDeleteMachine() {
         queryKey: superadminKeys.barangayMachinesAll,
       })
     },
+  })
+}
+
+export function useSuperadminAuditLogs(params: AuditLogQueryParams = {}) {
+  const { isLoaded, isSignedIn, role } = useAuthContext()
+  return useQuery<AuditLogListResponse>({
+    queryKey: superadminKeys.auditLogs(params),
+    queryFn: () => fetchAuditLogs(params),
+    enabled: isLoaded && isSignedIn && role === 'superadmin',
+    staleTime: 1000 * 30,
   })
 }

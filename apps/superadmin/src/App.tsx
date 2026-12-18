@@ -7,6 +7,7 @@ import { DashboardPage } from '@/routes/dashboard'
 import { BarangaysPage } from '@/routes/barangays'
 import { AdminsPage } from '@/routes/admins'
 import { MachinesPage } from '@/routes/machines'
+import { AuditLogsPage } from '@/routes/audit-logs'
 import { SignInPage } from '@/routes/sign-in'
 
 function AuthGuard() {
@@ -102,6 +103,22 @@ export function App() {
           element={
             <ErrorBoundary>
               <MachinesPage />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="/superadmin/audit-logs"
+          element={
+            <ErrorBoundary>
+              <AuditLogsPage />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="/audit-logs"
+          element={
+            <ErrorBoundary>
+              <AuditLogsPage />
             </ErrorBoundary>
           }
         />
