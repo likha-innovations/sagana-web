@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useAuth, useUser, useClerk, useSession } from '@clerk/react'
 import { useSignIn } from '@clerk/react/legacy'
 import {
@@ -33,7 +33,7 @@ const SUSPENDED_ACCOUNT_MESSAGE =
   'Your account has been suspended. Contact your administrator.'
 
 function isSuspendedApiError(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 403 && /suspended/i.test(err.message)
+  return err instanceof ApiError && err.statusCode === 403 && /suspended/i.test(err.message)
 }
 
 function isClerkBannedError(err: unknown): boolean {
@@ -139,7 +139,7 @@ export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProvide
     return () => {
       isMounted = false
     }
-  }, [isSignedIn, needsSessionExpiry, getToken])
+  }, [isSignedIn, needsSessionExpiry, getToken, clerkSignOut])
 
   const isLoaded =
     authLoaded &&
@@ -305,7 +305,7 @@ export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProvide
       } catch (err: unknown) {
         logger.error(`Sign in error for ${email}`, err)
         if (isClerkBannedError(err)) {
-          throw new Error(SUSPENDED_ACCOUNT_MESSAGE)
+          throw new Error(SUSPENDED_ACCOUNT_MESSAGE, { cause: err })
         }
         throw err
       } finally {
