@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { AlertCircle, Eye, EyeOff, KeyRound, Loader2, LogOut } from 'lucide-react'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { PasswordChecklist } from '@/components/auth/password-checklist'
 import { isPasswordValid } from '@sagana/shared/lib/password-reset'
 import { createLogger } from '@sagana/shared/lib/logger'

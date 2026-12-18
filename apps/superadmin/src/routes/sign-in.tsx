@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import saganaLogo from '@sagana/ui/assets/sagana-logo.png'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import { SessionPersistenceError } from '@sagana/shared/lib/session-persistence'
 import { createLogger } from '@sagana/shared/lib/logger'
 import { stripEmoji } from '@sagana/shared/lib/utils'
@@ -12,7 +12,7 @@ const logger = createLogger('SuperadminSignIn')
 
 export function SignInPage() {
   const navigate = useNavigate()
-  const { signIn, isLoaded, isSignedIn } = useAuthContext()
+  const { signIn, isLoaded, isSignedIn, role } = useAuthContext()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,7 +21,7 @@ export function SignInPage() {
   const [keepSignedIn, setKeepSignedIn] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  if (isLoaded && isSignedIn) {
+  if (isLoaded && isSignedIn && role === 'superadmin') {
     return <Navigate to="/superadmin" replace />
   }
 

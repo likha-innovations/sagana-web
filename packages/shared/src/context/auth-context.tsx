@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useAuth, useUser, useClerk, useSession } from '@clerk/react'
 import { useSignIn } from '@clerk/react/legacy'
 import {
@@ -24,37 +24,11 @@ import {
   isClerkSessionExistsError,
 } from '../lib/password-reset'
 
+import { AuthContext, type AuthContextType, type ResetPrepStatus } from './auth-context-instance'
+
 const logger = createLogger('AuthContext')
 
-export type ResetPrepStatus = 'idle' | 'pending' | 'sent' | 'failed'
-
-interface AuthContextType {
-  isSignedIn: boolean
-  isLoaded: boolean
-  isPendingPasswordChange: boolean
-  resetPrepStatus: ResetPrepStatus
-  resetPrepError: string | null
-  clearResetPrep: () => void
-  user: User | null
-  role: UserRole
-  getToken: () => Promise<string | null>
-  signIn: (
-    email: string,
-    password: string,
-    keepSignedIn?: boolean
-  ) => Promise<{ requiresPasswordChange: boolean }>
-  requestPasswordReset: (email: string) => Promise<void>
-  preparePasswordReset: (email: string) => Promise<void>
-  verifyPasswordResetCode: (code: string) => Promise<void>
-  resetPassword: (newPassword: string, code?: string) => Promise<void>
-  verifyCurrentPassword: (currentPassword: string) => Promise<void>
-  updatePassword: (currentPassword: string, newPassword: string) => Promise<void>
-  changeAdminPassword: (newPassword: string, currentPassword?: string) => Promise<User>
-  updateProfile: (data: UpdateProfileInput) => Promise<User>
-  signOut: (options?: { skipRedirect?: boolean }) => Promise<void>
-}
-
-const AuthContext = createContext<AuthContextType | null>(null)
+export type { ResetPrepStatus }
 
 export interface AuthProviderProps {
   children: ReactNode
@@ -582,12 +556,4 @@ export function AuthProvider({ children, allowedRoles = ['admin'] }: AuthProvide
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuthContext() {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuthContext must be used within an AuthProvider')
-  }
-  return context
 }

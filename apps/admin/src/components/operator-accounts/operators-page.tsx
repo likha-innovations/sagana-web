@@ -12,7 +12,7 @@ import { AccountsTable } from './accounts-table'
 import { SuspendOperatorModal } from './suspend-operator-modal'
 import { UserInfoModal } from './user-info-modal'
 import { ArchiveSidePanel } from './archive-side-panel'
-import { useAuthContext } from '@sagana/shared/context/auth'
+import { useAuthContext } from '@sagana/shared/hooks/use-auth-context'
 import {
   useOperators,
   useOperatorStats,

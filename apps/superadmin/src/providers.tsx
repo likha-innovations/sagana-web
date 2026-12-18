@@ -6,6 +6,10 @@ import { Toaster } from 'sonner'
 import { AuthProvider } from '@sagana/shared/context/auth'
 import { SocketProvider } from '@sagana/shared/context/socket'
 import { logger } from '@sagana/shared/lib/logger'
+import { ApiError } from '@sagana/shared/types/api'
+import { superadminKeys } from '@/hooks/use-superadmin'
+
+const SUPERADMIN_SOCKET_INVALIDATE_KEYS = [superadminKeys.all]
 
 const CLERK_PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
 
@@ -13,7 +17,12 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 1000 * 30,
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 403)) {
+          return false
+        }
+        return failureCount < 1
+      },
       refetchOnWindowFocus: false,
     },
   },
@@ -50,7 +59,7 @@ export function Providers({ children }: ProvidersProps) {
     <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider allowedRoles={['superadmin']}>
-          <SocketProvider>
+          <SocketProvider invalidateKeys={SUPERADMIN_SOCKET_INVALIDATE_KEYS}>
             <BrowserRouter>
               {children}
               <Toaster position="top-right" richColors />

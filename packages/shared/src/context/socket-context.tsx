@@ -1,60 +1,18 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Socket } from 'socket.io-client'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Socket } from 'socket.io-client'
 import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { connectSocket, disconnectSocket } from '../lib/socket'
-import { useAuthContext } from './auth-context'
+import { useAuthContext } from '../hooks/use-auth-context'
 import { createLogger } from '../lib/logger'
+import {
+  SocketContext,
+  type MachineStatusPayload,
+  type TelemetryPayload,
+} from './socket-context-instance'
 
 const logger = createLogger('SocketContext')
 
-export interface TelemetryPayload {
-  machineId: string
-  macAddress: string
-  name: string
-  barangayId: string
-  timestamp: string
-  bme280?: {
-    temp: number
-    humidity: number
-    pressure: number
-  }
-  ds18b20?: {
-    probe1: number
-    probe2: number
-    probe3: number
-  }
-  scd41?: {
-    co2: number
-  }
-  o2?: number
-  moisture?: {
-    sensor1: number
-    sensor2: number
-  }
-  [key: string]: unknown
-}
-
-export interface MachineStatusPayload {
-  machineId: string
-  macAddress: string
-  status: 'active' | 'offline' | 'online'
-}
-
-interface SocketContextType {
-  socket: Socket | null
-  isConnected: boolean
-  lastTelemetry: TelemetryPayload | null
-  lastStatus: MachineStatusPayload | null
-  lastUpdateTimestamp: number
-}
-
-const SocketContext = createContext<SocketContextType>({
-  socket: null,
-  isConnected: false,
-  lastTelemetry: null,
-  lastStatus: null,
-  lastUpdateTimestamp: 0,
-})
+export type { MachineStatusPayload, TelemetryPayload }
 
 export interface SocketProviderProps {
   children: ReactNode
@@ -206,8 +164,4 @@ export function SocketProvider({ children, invalidateKeys = EMPTY_KEYS }: Socket
       {children}
     </SocketContext.Provider>
   )
-}
-
-export function useSocketContext() {
-  return useContext(SocketContext)
 }
