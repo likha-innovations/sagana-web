@@ -107,8 +107,8 @@ export function App() {
         />
       </Route>
 
-      <Route path="/" element={<Navigate to="/sign-in" replace />} />
-      <Route path="*" element={<Navigate to="/sign-in" replace />} />
+      <Route path="/" element={<Navigate to="/superadmin" replace />} />
+      <Route path="*" element={<Navigate to="/superadmin" replace />} />
     </Routes>
   )
 }
