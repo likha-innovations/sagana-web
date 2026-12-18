@@ -314,3 +314,45 @@ export function sortMachines(
 
   return copy
 }
+
+export function clampPage(
+  page: number,
+  totalItems: number,
+  pageSize: number
+): number {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  return Math.max(1, Math.min(page, totalPages))
+}
+
+export function resolveRegistrationCode(params: {
+  codeData?: { code: string | null }
+  snapshotCode?: string | null
+  isError?: boolean
+}): string {
+  if (params.isError) return '—'
+  if (params.codeData !== undefined) {
+    return params.codeData.code ?? '—'
+  }
+  return params.snapshotCode ?? '—'
+}
+
+export function summarizeSettledResults<T extends { id: string }>(
+  targets: readonly T[],
+  settled: readonly PromiseSettledResult<unknown>[],
+  fallbackError: string
+): { failedIds: string[]; firstError: string | null } {
+  const failedIds: string[] = []
+  let firstError: string | null = null
+
+  settled.forEach((result, idx) => {
+    if (result.status === 'rejected') {
+      failedIds.push(targets[idx].id)
+      if (!firstError) {
+        firstError =
+          result.reason instanceof Error ? result.reason.message : fallbackError
+      }
+    }
+  })
+
+  return { failedIds, firstError }
+}

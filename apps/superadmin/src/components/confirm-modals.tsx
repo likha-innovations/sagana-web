@@ -220,7 +220,7 @@ function TypedConfirmModalContent({
         <div className="mt-4">
           <label
             htmlFor="typed-confirm-input"
-            className="block text-xs font-semibold text-foreground mb-1.5"
+            className="block text-xs font-normal text-foreground mb-1.5"
           >
             Type <span className="font-bold">{keyword}</span> to continue
           </label>
@@ -229,11 +229,6 @@ function TypedConfirmModalContent({
             type="text"
             value={typed}
             onChange={(e) => setTyped(sanitizeNoEmoji(e.target.value))}
-            onPaste={(e) => {
-              e.preventDefault()
-              const pasted = e.clipboardData.getData('text')
-              setTyped(sanitizeNoEmoji(pasted))
-            }}
             placeholder={keyword}
             disabled={isSubmitting}
             className="h-11 w-full rounded-[14px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"

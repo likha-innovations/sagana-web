@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useDialogFocus } from '@sagana/shared/hooks/use-dialog-focus'
@@ -120,10 +120,6 @@ function CreateBarangayModalContent({ onClose }: { onClose: () => void }) {
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(sanitizeNoEmoji(e.target.value))}
-                onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                  e.preventDefault()
-                  setName(sanitizeNoEmoji(e.clipboardData.getData('text')))
-                }}
                 placeholder="Barangay 181"
                 className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
               />
@@ -188,6 +184,7 @@ function CreateAdminModalContent({
   onClose,
 }: Omit<CreateAdminModalProps, 'isOpen'>) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const [dropdownPortalHost, setDropdownPortalHost] = useState<HTMLDivElement | null>(null)
   const createAdminMutation = useCreateAdmin()
 
   const [firstName, setFirstName] = useState('')
@@ -274,9 +271,9 @@ function CreateAdminModalContent({
           ref={dialogRef}
           inert={showConfirmModal}
           tabIndex={-1}
-          className="relative w-full max-w-165 max-h-[90vh] overflow-y-auto rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
+          className="relative flex w-full max-w-165 max-h-[90vh] flex-col rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
         >
-          <div className="flex items-center justify-between gap-3 px-5 sm:px-8 py-4 sm:py-5 border-b border-border">
+          <div className="flex shrink-0 items-center justify-between gap-3 px-5 sm:px-8 py-4 sm:py-5 border-b border-border">
             <h2 className="text-base font-bold text-foreground">
               Create Admin Account
             </h2>
@@ -293,7 +290,7 @@ function CreateAdminModalContent({
 
           <form
             onSubmit={handleSubmit}
-            className="px-5 sm:px-8 pt-5 sm:pt-6 pb-6 sm:pb-8 space-y-4"
+            className="overflow-y-auto px-5 sm:px-8 pt-5 sm:pt-6 pb-6 sm:pb-8 space-y-4"
             noValidate
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -310,10 +307,6 @@ function CreateAdminModalContent({
                   required
                   value={firstName}
                   onChange={(e) => setFirstName(sanitizeNoEmoji(e.target.value))}
-                  onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                    e.preventDefault()
-                    setFirstName(sanitizeNoEmoji(e.clipboardData.getData('text')))
-                  }}
                   placeholder="Juan"
                   className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
@@ -332,10 +325,6 @@ function CreateAdminModalContent({
                   required
                   value={lastName}
                   onChange={(e) => setLastName(sanitizeNoEmoji(e.target.value))}
-                  onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                    e.preventDefault()
-                    setLastName(sanitizeNoEmoji(e.clipboardData.getData('text')))
-                  }}
                   placeholder="Dela Cruz"
                   className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
@@ -356,10 +345,6 @@ function CreateAdminModalContent({
                   required
                   value={email}
                   onChange={(e) => setEmail(sanitizeNoEmoji(e.target.value))}
-                  onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                    e.preventDefault()
-                    setEmail(sanitizeNoEmoji(e.clipboardData.getData('text')))
-                  }}
                   placeholder="admin@example.com"
                   className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
@@ -378,6 +363,7 @@ function CreateAdminModalContent({
                   onChange={setBarangayId}
                   barangays={barangays}
                   isLoading={isLoadingBarangays}
+                  portalContainer={dropdownPortalHost}
                 />
               </div>
             </div>
@@ -420,6 +406,7 @@ function CreateAdminModalContent({
               </div>
             </div>
           </form>
+          <div ref={setDropdownPortalHost} />
         </div>
       </div>
 
@@ -475,6 +462,7 @@ function RegisterMachineModalContent({
   onClose,
 }: Omit<RegisterMachineModalProps, 'isOpen'>) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const [dropdownPortalHost, setDropdownPortalHost] = useState<HTMLDivElement | null>(null)
   const registerMutation = useRegisterMachine()
 
   const [macAddress, setMacAddress] = useState('')
@@ -573,12 +561,6 @@ function RegisterMachineModalContent({
               autoFocus
               value={macAddress}
               onChange={(e) => setMacAddress(sanitizeMacAddressInput(e.target.value))}
-              onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                e.preventDefault()
-                setMacAddress(
-                  sanitizeMacAddressInput(e.clipboardData.getData('text'))
-                )
-              }}
               placeholder="AA:BB:CC:DD:EE:FF"
               className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
             />
@@ -603,6 +585,7 @@ function RegisterMachineModalContent({
               barangays={barangays}
               isLoading={isLoadingBarangays}
               placeholder="Select a SAGANA barangay..."
+              portalContainer={dropdownPortalHost}
             />
           </div>
 
@@ -624,6 +607,7 @@ function RegisterMachineModalContent({
             </button>
           </div>
         </form>
+        <div ref={setDropdownPortalHost} />
       </div>
     </div>
   )

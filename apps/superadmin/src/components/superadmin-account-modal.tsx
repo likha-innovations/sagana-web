@@ -2,7 +2,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type ClipboardEvent,
   type FormEvent,
 } from 'react'
 import { useSession, useUser } from '@clerk/react'
@@ -160,26 +159,6 @@ function SuperadminAccountModalContent({
     raw: string
   ) => {
     setter(sanitizePersonNameInput(raw))
-  }
-
-  const handleNamePaste = (
-    e: ClipboardEvent<HTMLInputElement>,
-    setter: (val: string) => void
-  ) => {
-    e.preventDefault()
-    const pasted = e.clipboardData.getData('text')
-    setter(sanitizePersonNameInput(pasted))
-  }
-
-  const handlePasswordPaste = (
-    e: ClipboardEvent<HTMLInputElement>,
-    setter: (val: string) => void,
-    clearError?: () => void
-  ) => {
-    e.preventDefault()
-    const pasted = e.clipboardData.getData('text')
-    setter(sanitizePasswordInput(pasted))
-    clearError?.()
   }
 
   const handleSaveName = async (e: FormEvent) => {
@@ -509,7 +488,6 @@ function SuperadminAccountModalContent({
                   type="text"
                   value={firstName}
                   onChange={(e) => handleNameChange(setFirstName, e.target.value)}
-                  onPaste={(e) => handleNamePaste(e, setFirstName)}
                   placeholder="Enter first name"
                   className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
@@ -527,7 +505,6 @@ function SuperadminAccountModalContent({
                   type="text"
                   value={lastName}
                   onChange={(e) => handleNameChange(setLastName, e.target.value)}
-                  onPaste={(e) => handleNamePaste(e, setLastName)}
                   placeholder="Enter last name"
                   className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
@@ -600,11 +577,6 @@ function SuperadminAccountModalContent({
                       setCurrentPassword(sanitizePasswordInput(e.target.value))
                       if (currentPasswordError) setCurrentPasswordError(null)
                     }}
-                    onPaste={(e) =>
-                      handlePasswordPaste(e, setCurrentPassword, () =>
-                        setCurrentPasswordError(null)
-                      )
-                    }
                     placeholder="Enter old password"
                     autoComplete="current-password"
                     disabled={isVerifyingPassword || isSendingOtp}
@@ -789,11 +761,6 @@ function SuperadminAccountModalContent({
                       setNewPassword(sanitizePasswordInput(e.target.value))
                       if (passwordError) setPasswordError(null)
                     }}
-                    onPaste={(e) =>
-                      handlePasswordPaste(e, setNewPassword, () =>
-                        setPasswordError(null)
-                      )
-                    }
                     placeholder="New password"
                     autoComplete="new-password"
                     disabled={isUpdatingPassword}
@@ -822,11 +789,6 @@ function SuperadminAccountModalContent({
                       setConfirmPassword(sanitizePasswordInput(e.target.value))
                       if (passwordError) setPasswordError(null)
                     }}
-                    onPaste={(e) =>
-                      handlePasswordPaste(e, setConfirmPassword, () =>
-                        setPasswordError(null)
-                      )
-                    }
                     placeholder="Confirm new password"
                     autoComplete="new-password"
                     disabled={isUpdatingPassword}

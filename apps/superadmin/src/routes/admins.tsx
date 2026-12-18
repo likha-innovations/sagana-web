@@ -1,4 +1,5 @@
-import { useMemo, useState, type ClipboardEvent } from 'react'
+import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
   Calendar,
@@ -20,7 +21,11 @@ import {
   type DropdownOption,
   type StatCardItem,
 } from '@sagana/ui'
-import { ArchiveAdminsDrawer } from '@/components/archive-admins-drawer'
+import { superadminApi } from '@/api/superadmin.api'
+import {
+  ArchiveAdminsDrawer,
+  type BulkArchiveResult,
+} from '@/components/archive-admins-drawer'
 import { TypedConfirmModal } from '@/components/confirm-modals'
 import { CreateAdminModal } from '@/components/create-modals'
 import { AdminDetailModal } from '@/components/directory-detail-modals'
@@ -30,6 +35,7 @@ import {
   type SortDirection,
 } from '@/components/directory-tables'
 import {
+  superadminKeys,
   useAdmins,
   useBarangays,
   useDeleteAdmin,
@@ -37,9 +43,11 @@ import {
 } from '@/hooks/use-superadmin'
 import { SUPERADMIN_DATE_RANGE_OPTIONS } from '@/lib/date-range'
 import {
+  clampPage,
   computeAdminSummaryCounts,
   filterAdminsForTable,
   sortAdmins,
+  summarizeSettledResults,
 } from '@/lib/directory-filters'
 import { exportAdminsCsv, exportAdminsPdf } from '@/lib/export-reports'
 import { sanitizeNoEmoji } from '@/lib/input-validation'
@@ -54,6 +62,7 @@ const ADMIN_STATUS_OPTIONS: DropdownOption[] = [
 const PAGE_SIZE = 10
 
 export function AdminsPage() {
+  const queryClient = useQueryClient()
   const {
     data: admins = [],
     isLoading: isAdminsLoading,
@@ -72,14 +81,20 @@ export function AdminsPage() {
   const [sortField, setSortField] = useState<AdminSortField>('createdAt')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
-  const [selectedAdmin, setSelectedAdmin] = useState<AdminAccount | null>(null)
+  const [selectedAdminId, setSelectedAdminId] = useState<string | null>(null)
   const [suspendTarget, setSuspendTarget] = useState<AdminAccount | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [isArchiveOpen, setIsArchiveOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
   const [exportError, setExportError] = useState<{
     format: 'pdf' | 'csv'
     message: string
   } | null>(null)
+
+  const selectedAdmin = useMemo(
+    () => (selectedAdminId ? admins.find((a) => a.id === selectedAdminId) ?? null : null),
+    [admins, selectedAdminId]
+  )
 
   const barangayFilterOptions = useMemo<DropdownOption[]>(() => {
     const presentMap = new Map<string, string>()
@@ -122,9 +137,11 @@ export function AdminsPage() {
     return sortAdmins(filtered, sortField, sortDirection)
   }, [admins, criteria, sortField, sortDirection])
 
+  const effectivePage = clampPage(page, filteredAdmins.length, PAGE_SIZE)
+
   const paginated = useMemo(
-    () => paginateList(filteredAdmins, page, PAGE_SIZE),
-    [filteredAdmins, page]
+    () => paginateList(filteredAdmins, effectivePage, PAGE_SIZE),
+    [filteredAdmins, effectivePage]
   )
 
   const archivedAdmins = useMemo(
@@ -167,21 +184,43 @@ export function AdminsPage() {
     setPage(1)
   }
 
-  const runExport = (format: 'pdf' | 'csv') => {
+  const runExport = async (format: 'pdf' | 'csv') => {
     setExportError(null)
-    if (filteredAdmins.length === 0) {
-      toast.info('No admin accounts match the current filters to export.')
-      return
-    }
-    const selectedBarangayLabel =
-      barangayFilter === 'all'
-        ? 'All Barangays'
-        : barangayFilterOptions.find((o) => o.value === barangayFilter)?.label ||
-          barangayFilter
+    setIsExporting(true)
     try {
+      const [freshAdmins, freshBarangays] = await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: superadminKeys.admins,
+          queryFn: superadminApi.listAdmins,
+          staleTime: 0,
+        }),
+        queryClient.fetchQuery({
+          queryKey: superadminKeys.barangays,
+          queryFn: superadminApi.listBarangays,
+          staleTime: 0,
+        }),
+      ])
+
+      const freshFiltered = sortAdmins(
+        filterAdminsForTable(freshAdmins, criteria),
+        sortField,
+        sortDirection
+      )
+      if (freshFiltered.length === 0) {
+        toast.info('No admin accounts match the current filters to export.')
+        return
+      }
+
+      const selectedBarangayLabel =
+        barangayFilter === 'all'
+          ? 'All Barangays'
+          : freshAdmins.find((a) => a.barangayId === barangayFilter)?.barangay?.name ||
+            freshBarangays.find((b) => b.id === barangayFilter)?.name ||
+            barangayFilter
+
       if (format === 'pdf') {
         exportAdminsPdf({
-          admins: filteredAdmins,
+          admins: freshFiltered,
           barangayLabel: selectedBarangayLabel,
           status: statusFilter,
           dateRange,
@@ -190,7 +229,7 @@ export function AdminsPage() {
         toast.success('Admin accounts PDF opened in new tab')
       } else {
         exportAdminsCsv({
-          admins: filteredAdmins,
+          admins: freshFiltered,
           barangayLabel: selectedBarangayLabel,
           status: statusFilter,
           dateRange,
@@ -203,6 +242,8 @@ export function AdminsPage() {
         err instanceof Error ? err.message : 'Failed to export admin accounts.'
       setExportError({ format, message: msg })
       toast.error(msg)
+    } finally {
+      setIsExporting(false)
     }
   }
 
@@ -222,41 +263,55 @@ export function AdminsPage() {
     }
   }
 
-  const handleRestoreArchived = async (targets: AdminAccount[]) => {
-    try {
-      await Promise.all(
-        targets.map((a) =>
-          updateStatusMutation.mutateAsync({ id: a.id, status: 'active' })
-        )
-      )
+  const settleBulkArchiveAction = async (
+    targets: AdminAccount[],
+    run: (target: AdminAccount) => Promise<unknown>,
+    labels: { pastVerb: string; nounPlural: string; failVerb: string }
+  ): Promise<BulkArchiveResult> => {
+    const settled = await Promise.allSettled(targets.map((a) => run(a)))
+    const { failedIds, firstError } = summarizeSettledResults(
+      targets,
+      settled,
+      `Failed to ${labels.failVerb} account`
+    )
+
+    const succeeded = targets.length - failedIds.length
+    if (failedIds.length === 0) {
       toast.success(
         targets.length === 1
-          ? `${getAdminDisplayName(targets[0])} restored`
-          : `${targets.length} admin accounts restored`
+          ? `${getAdminDisplayName(targets[0])} ${labels.pastVerb}`
+          : `${targets.length} ${labels.nounPlural} ${labels.pastVerb}`
       )
-    } catch (err: unknown) {
+    } else if (succeeded > 0) {
+      toast.warning(
+        `${succeeded} of ${targets.length} ${labels.nounPlural} ${labels.pastVerb}. ${failedIds.length} failed and remain selected to retry.`
+      )
+    } else {
       toast.error(
-        err instanceof Error ? err.message : 'Failed to restore admin accounts'
+        firstError || `Failed to ${labels.failVerb} ${labels.nounPlural}`
       )
-      throw err
     }
+
+    return { failedIds }
   }
 
-  const handleDeleteArchived = async (targets: AdminAccount[]) => {
-    try {
-      await Promise.all(targets.map((a) => deleteAdminMutation.mutateAsync(a.id)))
-      toast.success(
-        targets.length === 1
-          ? `${getAdminDisplayName(targets[0])} permanently deleted`
-          : `${targets.length} admin accounts permanently deleted`
-      )
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : 'Failed to delete admin accounts'
-      )
-      throw err
-    }
-  }
+  const handleRestoreArchived = (targets: AdminAccount[]) =>
+    settleBulkArchiveAction(
+      targets,
+      (a) => updateStatusMutation.mutateAsync({ id: a.id, status: 'active' }),
+      { pastVerb: 'restored', nounPlural: 'admin accounts', failVerb: 'restore' }
+    )
+
+  const handleDeleteArchived = (targets: AdminAccount[]) =>
+    settleBulkArchiveAction(
+      targets,
+      (a) => deleteAdminMutation.mutateAsync(a.id),
+      {
+        pastVerb: 'permanently deleted',
+        nounPlural: 'admin accounts',
+        failVerb: 'delete',
+      }
+    )
 
   return (
     <div className="flex flex-col gap-4 w-full">
@@ -295,11 +350,6 @@ export function AdminsPage() {
               value={search}
               onChange={(e) => {
                 setSearch(sanitizeNoEmoji(e.target.value))
-                setPage(1)
-              }}
-              onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                e.preventDefault()
-                setSearch(sanitizeNoEmoji(e.clipboardData.getData('text')))
                 setPage(1)
               }}
               placeholder="Search Admin ID or Admin Name..."
@@ -380,6 +430,7 @@ export function AdminsPage() {
             </button>
 
             <ExportDropdown
+              isExporting={isExporting}
               onExportPdf={() => runExport('pdf')}
               onExportSheets={() => runExport('csv')}
             />
@@ -413,7 +464,7 @@ export function AdminsPage() {
             onSortChange={handleSortChange}
             onRetry={() => void refetchAdmins()}
             onClearFilters={handleClearFilters}
-            onRowClick={setSelectedAdmin}
+            onRowClick={(admin) => setSelectedAdminId(admin.id)}
             onSuspendClick={setSuspendTarget}
           />
         </div>
@@ -438,7 +489,7 @@ export function AdminsPage() {
             ? barangayNameById.get(selectedAdmin.barangayId)
             : undefined)
         }
-        onClose={() => setSelectedAdmin(null)}
+        onClose={() => setSelectedAdminId(null)}
       />
 
       <TypedConfirmModal

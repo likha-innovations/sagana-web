@@ -1,4 +1,5 @@
-import { useMemo, useState, type ClipboardEvent } from 'react'
+import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Calendar, CheckCircle2, Cpu, Plus, Search, Unplug, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { paginateList } from '@sagana/shared/lib/utils'
@@ -11,6 +12,7 @@ import {
   type DropdownOption,
   type StatCardItem,
 } from '@sagana/ui'
+import { superadminApi } from '@/api/superadmin.api'
 import { RegisterMachineModal } from '@/components/create-modals'
 import { MachineDetailModal } from '@/components/directory-detail-modals'
 import {
@@ -18,16 +20,16 @@ import {
   type MachineSortField,
   type SortDirection,
 } from '@/components/directory-tables'
-import { useBarangays, useMachines } from '@/hooks/use-superadmin'
+import { superadminKeys, useBarangays, useMachines } from '@/hooks/use-superadmin'
 import { SUPERADMIN_DATE_RANGE_OPTIONS } from '@/lib/date-range'
 import {
+  clampPage,
   computeMachineSummaryCounts,
   filterMachines,
   sortMachines,
 } from '@/lib/directory-filters'
 import { exportMachinesCsv, exportMachinesPdf } from '@/lib/export-reports'
 import { sanitizeNoEmoji } from '@/lib/input-validation'
-import type { SuperadminMachine } from '@/types/admin'
 
 const MACHINE_STATUS_OPTIONS: DropdownOption[] = [
   { value: 'all', label: 'All Status' },
@@ -38,6 +40,7 @@ const MACHINE_STATUS_OPTIONS: DropdownOption[] = [
 const PAGE_SIZE = 10
 
 export function MachinesPage() {
+  const queryClient = useQueryClient()
   const {
     data: machines = [],
     isLoading: isMachinesLoading,
@@ -54,12 +57,21 @@ export function MachinesPage() {
   const [sortField, setSortField] = useState<MachineSortField>('createdAt')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
-  const [selectedMachine, setSelectedMachine] = useState<SuperadminMachine | null>(null)
+  const [selectedMachineId, setSelectedMachineId] = useState<string | null>(null)
   const [isRegisterOpen, setIsRegisterOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
   const [exportError, setExportError] = useState<{
     format: 'pdf' | 'csv'
     message: string
   } | null>(null)
+
+  const selectedMachine = useMemo(
+    () =>
+      selectedMachineId
+        ? machines.find((m) => m.id === selectedMachineId) ?? null
+        : null,
+    [machines, selectedMachineId]
+  )
 
   const barangayNameById = useMemo(
     () => new Map(barangays.map((b) => [b.id, b.name] as const)),
@@ -102,9 +114,11 @@ export function MachinesPage() {
     return sortMachines(filtered, sortField, sortDirection, barangayNameById)
   }, [machines, criteria, sortField, sortDirection, barangayNameById])
 
+  const effectivePage = clampPage(page, filteredMachines.length, PAGE_SIZE)
+
   const paginated = useMemo(
-    () => paginateList(filteredMachines, page, PAGE_SIZE),
-    [filteredMachines, page]
+    () => paginateList(filteredMachines, effectivePage, PAGE_SIZE),
+    [filteredMachines, effectivePage]
   )
 
   const hasActiveFilters =
@@ -142,36 +156,60 @@ export function MachinesPage() {
     setPage(1)
   }
 
-  const runExport = (format: 'pdf' | 'csv') => {
+  const runExport = async (format: 'pdf' | 'csv') => {
     setExportError(null)
-    if (filteredMachines.length === 0) {
-      toast.info('No machines match the current filters to export.')
-      return
-    }
-    const barangayLabel =
-      barangayFilter === 'all'
-        ? 'All Barangays'
-        : barangayNameById.get(barangayFilter) || barangayFilter
-
+    setIsExporting(true)
     try {
+      const [freshMachines, freshBarangays] = await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: superadminKeys.machines,
+          queryFn: superadminApi.listMachines,
+          staleTime: 0,
+        }),
+        queryClient.fetchQuery({
+          queryKey: superadminKeys.barangays,
+          queryFn: superadminApi.listBarangays,
+          staleTime: 0,
+        }),
+      ])
+
+      const freshBarangayMap = new Map(
+        freshBarangays.map((b) => [b.id, b.name] as const)
+      )
+      const freshFiltered = sortMachines(
+        filterMachines(freshMachines, criteria, freshBarangayMap),
+        sortField,
+        sortDirection,
+        freshBarangayMap
+      )
+      if (freshFiltered.length === 0) {
+        toast.info('No machines match the current filters to export.')
+        return
+      }
+
+      const barangayLabel =
+        barangayFilter === 'all'
+          ? 'All Barangays'
+          : freshBarangayMap.get(barangayFilter) || barangayFilter
+
       if (format === 'pdf') {
         exportMachinesPdf({
-          machines: filteredMachines,
+          machines: freshFiltered,
           barangayLabel,
           status: statusFilter,
           dateRange,
           search,
-          barangayNameById,
+          barangayNameById: freshBarangayMap,
         })
         toast.success('Machines exported as PDF')
       } else {
         exportMachinesCsv({
-          machines: filteredMachines,
+          machines: freshFiltered,
           barangayLabel,
           status: statusFilter,
           dateRange,
           search,
-          barangayNameById,
+          barangayNameById: freshBarangayMap,
         })
         toast.success('Machines exported as Spreadsheet (CSV)')
       }
@@ -180,6 +218,8 @@ export function MachinesPage() {
         err instanceof Error ? err.message : 'Failed to export machine records.'
       setExportError({ format, message: msg })
       toast.error(msg)
+    } finally {
+      setIsExporting(false)
     }
   }
 
@@ -220,11 +260,6 @@ export function MachinesPage() {
               value={search}
               onChange={(e) => {
                 setSearch(sanitizeNoEmoji(e.target.value))
-                setPage(1)
-              }}
-              onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                e.preventDefault()
-                setSearch(sanitizeNoEmoji(e.clipboardData.getData('text')))
                 setPage(1)
               }}
               placeholder="Search Machine ID, MAC, or Barangay..."
@@ -291,6 +326,7 @@ export function MachinesPage() {
             />
 
             <ExportDropdown
+              isExporting={isExporting}
               onExportPdf={() => runExport('pdf')}
               onExportSheets={() => runExport('csv')}
             />
@@ -325,7 +361,7 @@ export function MachinesPage() {
             onSortChange={handleSortChange}
             onRetry={() => void refetchMachines()}
             onClearFilters={handleClearFilters}
-            onRowClick={setSelectedMachine}
+            onRowClick={(machine) => setSelectedMachineId(machine.id)}
           />
         </div>
 
@@ -357,7 +393,7 @@ export function MachinesPage() {
               selectedMachine.barangayId
             : undefined
         }
-        onClose={() => setSelectedMachine(null)}
+        onClose={() => setSelectedMachineId(null)}
       />
     </div>
   )

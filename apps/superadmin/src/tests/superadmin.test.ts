@@ -25,15 +25,18 @@ import {
   SUPERADMIN_DATE_RANGE_OPTIONS,
 } from '@/lib/date-range'
 import {
+  clampPage,
   computeAdminSummaryCounts,
   computeBarangaySummaryCounts,
   computeMachineSummaryCounts,
   filterAdminsForTable,
   filterBarangays,
   filterMachines,
+  resolveRegistrationCode,
   sortAdmins,
   sortBarangays,
   sortMachines,
+  summarizeSettledResults,
 } from '@/lib/directory-filters'
 import {
   buildAdminExportRows,
@@ -445,5 +448,46 @@ describe('superadminApi backend integration', () => {
     const del = await superadminApi.deleteMachine('M1')
     expect(del.deleted).toBe(true)
     expect(api.delete).toHaveBeenCalledWith('/machines/M1')
+  })
+
+  it('clamps pagination, respects explicit null barangay codes, and tracks failed bulk archive IDs', () => {
+    expect(clampPage(3, 25, 10)).toBe(3)
+    expect(clampPage(3, 20, 10)).toBe(2)
+    expect(clampPage(2, 0, 10)).toBe(1)
+
+    expect(
+      resolveRegistrationCode({
+        codeData: { code: null },
+        snapshotCode: 'STALE1',
+        isError: false,
+      })
+    ).toBe('—')
+    expect(
+      resolveRegistrationCode({
+        codeData: undefined,
+        snapshotCode: 'SNAP12',
+        isError: false,
+      })
+    ).toBe('SNAP12')
+    expect(
+      resolveRegistrationCode({
+        codeData: { code: 'LIVE99' },
+        snapshotCode: 'STALE1',
+        isError: true,
+      })
+    ).toBe('—')
+
+    const targets = [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }]
+    const settled: PromiseSettledResult<unknown>[] = [
+      { status: 'fulfilled', value: { id: 'a1' } },
+      { status: 'rejected', reason: new Error('Clerk rate limit') },
+      { status: 'fulfilled', value: { id: 'a3' } },
+    ]
+    expect(
+      summarizeSettledResults(targets, settled, 'Fallback error')
+    ).toEqual({
+      failedIds: ['a2'],
+      firstError: 'Clerk rate limit',
+    })
   })
 })

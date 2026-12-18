@@ -29,6 +29,7 @@ export const superadminKeys = {
   barangayCode: (barangayId: string) => ['superadmin', 'barangay-code', barangayId] as const,
   adminLogs: (actorId: string) => ['superadmin', 'admin-logs', actorId] as const,
   barangayLogs: (barangayId: string) => ['superadmin', 'barangay-logs', barangayId] as const,
+  barangayMachinesAll: ['superadmin', 'barangay-machines'] as const,
   barangayMachines: (barangayId: string) => ['superadmin', 'barangay-machines', barangayId] as const,
   barangayOperators: (barangayId: string) => ['superadmin', 'barangay-operators', barangayId] as const,
 }
@@ -321,7 +322,14 @@ export function useDeleteMachine() {
       queryClient.setQueryData<SuperadminMachine[]>(superadminKeys.machines, (prev) =>
         prev?.filter((m) => m.id !== id)
       )
+      queryClient.setQueriesData<SuperadminMachine[]>(
+        { queryKey: superadminKeys.barangayMachinesAll },
+        (prev) => prev?.filter((m) => m.id !== id)
+      )
       void queryClient.invalidateQueries({ queryKey: superadminKeys.machines })
+      void queryClient.invalidateQueries({
+        queryKey: superadminKeys.barangayMachinesAll,
+      })
     },
   })
 }

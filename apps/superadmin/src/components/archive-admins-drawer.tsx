@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ClipboardEvent } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Archive,
   CheckCheck,
@@ -13,13 +13,17 @@ import { sanitizeNoEmoji } from '@/lib/input-validation'
 import { getAdminDisplayName, type AdminAccount } from '@/types/admin'
 import { ActionConfirmModal, TypedConfirmModal } from './confirm-modals'
 
+export interface BulkArchiveResult {
+  failedIds: string[]
+}
+
 interface ArchiveAdminsDrawerProps {
   isOpen: boolean
   archivedAdmins: AdminAccount[]
   isLoading?: boolean
   onClose: () => void
-  onRestore: (admins: AdminAccount[]) => Promise<void>
-  onDelete: (admins: AdminAccount[]) => Promise<void>
+  onRestore: (admins: AdminAccount[]) => Promise<BulkArchiveResult | void>
+  onDelete: (admins: AdminAccount[]) => Promise<BulkArchiveResult | void>
 }
 
 interface ConfirmState {
@@ -96,12 +100,11 @@ export function ArchiveAdminsDrawer({
     if (!confirmState) return
     try {
       setIsProcessing(true)
-      if (confirmState.type === 'restore') {
-        await onRestore(confirmState.admins)
-      } else {
-        await onDelete(confirmState.admins)
-      }
-      setSelectedIds([])
+      const res =
+        confirmState.type === 'restore'
+          ? await onRestore(confirmState.admins)
+          : await onDelete(confirmState.admins)
+      setSelectedIds(res?.failedIds ?? [])
       setConfirmState(null)
     } finally {
       setIsProcessing(false)
@@ -165,10 +168,6 @@ export function ArchiveAdminsDrawer({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(sanitizeNoEmoji(e.target.value))}
-                onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                  e.preventDefault()
-                  setSearch(sanitizeNoEmoji(e.clipboardData.getData('text')))
-                }}
                 placeholder="Search archived admin name or email..."
                 aria-label="Search archived admin accounts"
                 className="h-11 w-full rounded-[14px] border border-border bg-white pl-4 pr-10 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
