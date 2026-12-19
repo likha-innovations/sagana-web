@@ -8,6 +8,7 @@ jest.mock('@sagana/shared/api/client', () => ({
 }))
 
 import { api } from '@sagana/shared/api/client'
+import { fetchAllAuditLogs, fetchAuditLogs } from '@sagana/shared/api/audit-log'
 import { ApiError } from '@sagana/shared/types/api'
 import { superadminApi } from '@/api/superadmin.api'
 import {
@@ -25,18 +26,22 @@ import {
   SUPERADMIN_DATE_RANGE_OPTIONS,
 } from '@/lib/date-range'
 import {
+  clampPage,
   computeAdminSummaryCounts,
   computeBarangaySummaryCounts,
   computeMachineSummaryCounts,
   filterAdminsForTable,
   filterBarangays,
   filterMachines,
+  resolveRegistrationCode,
   sortAdmins,
   sortBarangays,
   sortMachines,
+  summarizeSettledResults,
 } from '@/lib/directory-filters'
 import {
   buildAdminExportRows,
+  buildAuditLogExportRows,
   buildBarangayExportRows,
   buildMachineExportRows,
 } from '@/lib/export-reports'
@@ -445,5 +450,113 @@ describe('superadminApi backend integration', () => {
     const del = await superadminApi.deleteMachine('M1')
     expect(del.deleted).toBe(true)
     expect(api.delete).toHaveBeenCalledWith('/machines/M1')
+  })
+
+  it('clamps pagination, respects explicit null barangay codes, and tracks failed bulk archive IDs', () => {
+    expect(clampPage(3, 25, 10)).toBe(3)
+    expect(clampPage(3, 20, 10)).toBe(2)
+    expect(clampPage(2, 0, 10)).toBe(1)
+
+    expect(
+      resolveRegistrationCode({
+        codeData: { code: null },
+        snapshotCode: 'STALE1',
+        isError: false,
+      })
+    ).toBe('—')
+    expect(
+      resolveRegistrationCode({
+        codeData: undefined,
+        snapshotCode: 'SNAP12',
+        isError: false,
+      })
+    ).toBe('SNAP12')
+    expect(
+      resolveRegistrationCode({
+        codeData: { code: 'LIVE99' },
+        snapshotCode: 'STALE1',
+        isError: true,
+      })
+    ).toBe('—')
+
+    const targets = [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }]
+    const settled: PromiseSettledResult<unknown>[] = [
+      { status: 'fulfilled', value: { id: 'a1' } },
+      { status: 'rejected', reason: new Error('Clerk rate limit') },
+      { status: 'fulfilled', value: { id: 'a3' } },
+    ]
+    expect(
+      summarizeSettledResults(targets, settled, 'Fallback error')
+    ).toEqual({
+      failedIds: ['a2'],
+      firstError: 'Clerk rate limit',
+    })
+  })
+
+  it('wires global audit logs queries, date filtering, and export rows', async () => {
+    const sampleLogs = [
+      {
+        id: 'AD-GLOBAL-1',
+        actorId: 'sa_1',
+        actorRole: 'superadmin',
+        barangayId: null,
+        action: 'barangay.create',
+        entityType: 'barangay',
+        entityId: 'B-7K9P',
+        description: 'Created barangay',
+        details: { name: 'Barangay 181' },
+        createdAt: '2026-12-18T10:00:00.000Z',
+        actor: {
+          id: 'sa_1',
+          firstName: 'Likha',
+          lastName: 'Superadmin',
+          email: 'sa@example.com',
+          role: 'superadmin',
+        },
+        barangay: null,
+      },
+    ]
+
+    jest.mocked(api.get).mockResolvedValueOnce({
+      items: sampleLogs,
+      total: 12,
+      limit: 10,
+      offset: 10,
+    })
+
+    const res = await fetchAuditLogs({
+      barangayId: 'global',
+      actorRole: 'superadmin',
+      entityType: 'barangay',
+      entityId: 'B-7K9P',
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-31T23:59:59.999Z',
+      page: 2,
+      pageSize: 10,
+    })
+
+    expect(api.get).toHaveBeenCalledWith(
+      '/audit-logs?barangayId=global&entityType=barangay&entityId=B-7K9P&actorRole=superadmin&from=2026-12-01T00%3A00%3A00.000Z&to=2026-12-31T23%3A59%3A59.999Z&offset=10&limit=10'
+    )
+    expect(res.total).toBe(12)
+    expect(res.totalPages).toBe(2)
+
+    jest.mocked(api.get).mockResolvedValueOnce({
+      items: sampleLogs,
+      total: 1,
+      limit: 200,
+      offset: 0,
+    })
+    const exportLogs = await fetchAllAuditLogs({
+      barangayId: 'global',
+      actorRole: 'superadmin',
+    })
+    expect(exportLogs).toHaveLength(1)
+
+    const exportRows = buildAuditLogExportRows(exportLogs)
+    expect(exportRows[0][1]).toBe('Likha Superadmin (Superadmin)')
+    expect(exportRows[0][2]).toBe('Global')
+    expect(exportRows[0][3]).toBe('Barangay created')
+    expect(exportRows[0][4]).toBe('Barangay: B-7K9P')
   })
 })

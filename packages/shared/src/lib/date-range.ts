@@ -27,6 +27,12 @@ export function resolveDateRange(
     return { start, end: now }
   }
 
+  if (dateRange === 'this-month') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    start.setHours(0, 0, 0, 0)
+    return { start, end: now }
+  }
+
   if (dateRange === 'this-year') {
     const start = new Date(now.getFullYear(), 0, 1)
     start.setHours(0, 0, 0, 0)
@@ -83,6 +89,7 @@ export function formatDateRangeLabel(value?: string): string {
   if (!value || value === 'all') return 'All Time'
   if (value === '7d') return 'Last 7 Days'
   if (value === '30d') return 'Last 30 Days'
+  if (value === 'this-month') return 'This Month'
   if (value === 'this-year') return 'This Year'
   if (value.startsWith('custom:')) {
     const [startStr, endStr] = value.slice(7).split('_')

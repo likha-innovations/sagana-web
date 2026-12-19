@@ -5,6 +5,7 @@ module.exports = {
   moduleNameMapper: {
     '^@sagana/ui/assets/.*$': '<rootDir>/src/tests/asset-mock.cjs',
     '^@sagana/shared$': '<rootDir>/../../packages/shared/src/index.ts',
+    '^@sagana/shared/api/audit-log$': '<rootDir>/../../packages/shared/src/api/audit-log.api.ts',
     '^@sagana/shared/api/user$': '<rootDir>/../../packages/shared/src/api/user.api.ts',
     '^@sagana/shared/context/auth$': '<rootDir>/../../packages/shared/src/context/auth-context.tsx',
     '^@sagana/shared/context/socket$': '<rootDir>/../../packages/shared/src/context/socket-context.tsx',

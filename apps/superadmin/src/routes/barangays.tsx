@@ -1,4 +1,5 @@
-import { useMemo, useState, type ClipboardEvent } from 'react'
+import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Building2, Calendar, CheckCircle2, Plus, Search, X, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { paginateList } from '@sagana/shared/lib/utils'
@@ -11,6 +12,7 @@ import {
   type DropdownOption,
   type StatCardItem,
 } from '@sagana/ui'
+import { superadminApi } from '@/api/superadmin.api'
 import { CreateBarangayModal } from '@/components/create-modals'
 import { BarangayDetailModal } from '@/components/directory-detail-modals'
 import {
@@ -18,16 +20,16 @@ import {
   type BarangaySortField,
   type SortDirection,
 } from '@/components/directory-tables'
-import { useAdmins, useBarangays } from '@/hooks/use-superadmin'
+import { superadminKeys, useAdmins, useBarangays } from '@/hooks/use-superadmin'
 import { SUPERADMIN_DATE_RANGE_OPTIONS } from '@/lib/date-range'
 import {
+  clampPage,
   computeBarangaySummaryCounts,
   filterBarangays,
   sortBarangays,
 } from '@/lib/directory-filters'
 import { exportBarangaysCsv, exportBarangaysPdf } from '@/lib/export-reports'
 import { sanitizeNoEmoji } from '@/lib/input-validation'
-import type { BarangayOption } from '@/types/admin'
 
 const BARANGAY_STATUS_OPTIONS: DropdownOption[] = [
   { value: 'all', label: 'All Status' },
@@ -38,6 +40,7 @@ const BARANGAY_STATUS_OPTIONS: DropdownOption[] = [
 const PAGE_SIZE = 10
 
 export function BarangaysPage() {
+  const queryClient = useQueryClient()
   const {
     data: barangays = [],
     isLoading,
@@ -53,13 +56,21 @@ export function BarangaysPage() {
   const [sortField, setSortField] = useState<BarangaySortField>('name')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
 
-  const [selectedBarangay, setSelectedBarangay] =
-    useState<BarangayOption | null>(null)
+  const [selectedBarangayId, setSelectedBarangayId] = useState<string | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
   const [exportError, setExportError] = useState<{
     format: 'pdf' | 'csv'
     message: string
   } | null>(null)
+
+  const selectedBarangay = useMemo(
+    () =>
+      selectedBarangayId
+        ? barangays.find((b) => b.id === selectedBarangayId) ?? null
+        : null,
+    [barangays, selectedBarangayId]
+  )
 
   const criteria = useMemo(
     () => ({ search, status: statusFilter, dateRange }),
@@ -76,9 +87,11 @@ export function BarangaysPage() {
     return sortBarangays(filtered, sortField, sortDirection)
   }, [barangays, criteria, sortField, sortDirection])
 
+  const effectivePage = clampPage(page, filteredBarangays.length, PAGE_SIZE)
+
   const paginated = useMemo(
-    () => paginateList(filteredBarangays, page, PAGE_SIZE),
-    [filteredBarangays, page]
+    () => paginateList(filteredBarangays, effectivePage, PAGE_SIZE),
+    [filteredBarangays, effectivePage]
   )
 
   const hasActiveFilters =
@@ -107,16 +120,29 @@ export function BarangaysPage() {
     setPage(1)
   }
 
-  const runExport = (format: 'pdf' | 'csv') => {
+  const runExport = async (format: 'pdf' | 'csv') => {
     setExportError(null)
-    if (filteredBarangays.length === 0) {
-      toast.info('No barangays match the current filters to export.')
-      return
-    }
+    setIsExporting(true)
     try {
+      const freshBarangays = await queryClient.fetchQuery({
+        queryKey: superadminKeys.barangays,
+        queryFn: superadminApi.listBarangays,
+        staleTime: 0,
+      })
+
+      const freshFiltered = sortBarangays(
+        filterBarangays(freshBarangays, criteria),
+        sortField,
+        sortDirection
+      )
+      if (freshFiltered.length === 0) {
+        toast.info('No barangays match the current filters to export.')
+        return
+      }
+
       if (format === 'pdf') {
         exportBarangaysPdf({
-          barangays: filteredBarangays,
+          barangays: freshFiltered,
           status: statusFilter,
           dateRange,
           search,
@@ -124,7 +150,7 @@ export function BarangaysPage() {
         toast.success('Barangays PDF opened in new tab')
       } else {
         exportBarangaysCsv({
-          barangays: filteredBarangays,
+          barangays: freshFiltered,
           status: statusFilter,
           dateRange,
           search,
@@ -136,6 +162,8 @@ export function BarangaysPage() {
         err instanceof Error ? err.message : 'Failed to export barangay records.'
       setExportError({ format, message: msg })
       toast.error(msg)
+    } finally {
+      setIsExporting(false)
     }
   }
 
@@ -178,10 +206,12 @@ export function BarangaysPage() {
                 setSearch(sanitizeNoEmoji(e.target.value))
                 setPage(1)
               }}
-              onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                e.preventDefault()
-                setSearch(sanitizeNoEmoji(e.clipboardData.getData('text')))
-                setPage(1)
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  setPage(1)
+                  void refetch()
+                }
               }}
               placeholder="Search Barangay ID or Barangay Name..."
               className="h-11 sm:h-13 w-full rounded-[14px] border border-border bg-white px-4 pr-11 text-xs leading-[140%] text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/30"
@@ -235,6 +265,7 @@ export function BarangaysPage() {
             />
 
             <ExportDropdown
+              isExporting={isExporting}
               onExportPdf={() => runExport('pdf')}
               onExportSheets={() => runExport('csv')}
             />
@@ -268,7 +299,7 @@ export function BarangaysPage() {
             onSortChange={handleSortChange}
             onRetry={() => void refetch()}
             onClearFilters={handleClearFilters}
-            onRowClick={setSelectedBarangay}
+            onRowClick={(barangay) => setSelectedBarangayId(barangay.id)}
           />
         </div>
 
@@ -287,7 +318,7 @@ export function BarangaysPage() {
         isOpen={Boolean(selectedBarangay)}
         barangay={selectedBarangay}
         admins={admins}
-        onClose={() => setSelectedBarangay(null)}
+        onClose={() => setSelectedBarangayId(null)}
       />
 
       <CreateBarangayModal

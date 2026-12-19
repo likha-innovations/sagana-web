@@ -14,8 +14,7 @@ import {
   type SortDirection,
 } from '@/components/directory-tables'
 import { useAdmins, useBarangays } from '@/hooks/use-superadmin'
-import { sortAdmins, sortBarangays } from '@/lib/directory-filters'
-import type { AdminAccount, BarangayOption } from '@/types/admin'
+import { clampPage, sortAdmins, sortBarangays } from '@/lib/directory-filters'
 
 type DirectoryTab = 'admins' | 'barangays'
 
@@ -34,9 +33,8 @@ export function DashboardPage() {
     dir: SortDirection
   }>({ field: 'name', dir: 'asc' })
 
-  const [selectedAdmin, setSelectedAdmin] = useState<AdminAccount | null>(null)
-  const [selectedBarangay, setSelectedBarangay] =
-    useState<BarangayOption | null>(null)
+  const [selectedAdminId, setSelectedAdminId] = useState<string | null>(null)
+  const [selectedBarangayId, setSelectedBarangayId] = useState<string | null>(null)
 
   const {
     data: admins = [],
@@ -51,6 +49,18 @@ export function DashboardPage() {
     refetch: refetchBarangays,
   } = useBarangays()
 
+  const selectedAdmin = useMemo(
+    () => (selectedAdminId ? admins.find((a) => a.id === selectedAdminId) ?? null : null),
+    [admins, selectedAdminId]
+  )
+  const selectedBarangay = useMemo(
+    () =>
+      selectedBarangayId
+        ? barangays.find((b) => b.id === selectedBarangayId) ?? null
+        : null,
+    [barangays, selectedBarangayId]
+  )
+
   const activeAdmins = useMemo(
     () => admins.filter((a) => a.status !== 'suspended'),
     [admins]
@@ -64,18 +74,24 @@ export function DashboardPage() {
     () => sortAdmins(activeAdmins, adminSort.field, adminSort.dir),
     [activeAdmins, adminSort]
   )
+  const effectiveAdminPage = clampPage(adminPage, sortedAdmins.length, PAGE_SIZE)
   const paginatedAdmins = useMemo(
-    () => paginateList(sortedAdmins, adminPage, PAGE_SIZE),
-    [sortedAdmins, adminPage]
+    () => paginateList(sortedAdmins, effectiveAdminPage, PAGE_SIZE),
+    [sortedAdmins, effectiveAdminPage]
   )
 
   const sortedBarangays = useMemo(
     () => sortBarangays(barangays, barangaySort.field, barangaySort.dir),
     [barangays, barangaySort]
   )
+  const effectiveBarangayPage = clampPage(
+    barangayPage,
+    sortedBarangays.length,
+    PAGE_SIZE
+  )
   const paginatedBarangays = useMemo(
-    () => paginateList(sortedBarangays, barangayPage, PAGE_SIZE),
-    [sortedBarangays, barangayPage]
+    () => paginateList(sortedBarangays, effectiveBarangayPage, PAGE_SIZE),
+    [sortedBarangays, effectiveBarangayPage]
   )
 
   const overviewCards: StatCardItem[] = [
@@ -147,7 +163,7 @@ export function DashboardPage() {
             }}
             onRetry={() => void refetchAdmins()}
             onClearFilters={() => {}}
-            onRowClick={setSelectedAdmin}
+            onRowClick={(admin) => setSelectedAdminId(admin.id)}
           />
           <Pagination
             currentPage={paginatedAdmins.page}
@@ -187,7 +203,7 @@ export function DashboardPage() {
             }}
             onRetry={() => void refetchBarangays()}
             onClearFilters={() => {}}
-            onRowClick={setSelectedBarangay}
+            onRowClick={(barangay) => setSelectedBarangayId(barangay.id)}
           />
           <Pagination
             currentPage={paginatedBarangays.page}
@@ -208,14 +224,14 @@ export function DashboardPage() {
           selectedAdmin?.barangay?.name ||
           barangays.find((b) => b.id === selectedAdmin?.barangayId)?.name
         }
-        onClose={() => setSelectedAdmin(null)}
+        onClose={() => setSelectedAdminId(null)}
       />
 
       <BarangayDetailModal
         isOpen={Boolean(selectedBarangay)}
         barangay={selectedBarangay}
         admins={admins}
-        onClose={() => setSelectedBarangay(null)}
+        onClose={() => setSelectedBarangayId(null)}
       />
     </div>
   )

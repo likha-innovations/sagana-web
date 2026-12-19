@@ -6,6 +6,7 @@ import {
   Cpu,
   LayoutDashboard,
   Menu,
+  ScrollText,
   UserPlus,
   X,
 } from 'lucide-react'
@@ -19,6 +20,7 @@ const navLinks = [
   { to: '/superadmin/admins', label: 'Admin Accounts', icon: UserPlus },
   { to: '/superadmin/barangays', label: 'Barangays', icon: Building2 },
   { to: '/superadmin/machines', label: 'Machines', icon: Cpu },
+  { to: '/superadmin/audit-logs', label: 'Audit Logs', icon: ScrollText },
 ]
 
 function getNavLinkClasses(isActive: boolean) {

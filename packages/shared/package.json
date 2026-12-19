@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./api/audit-log": "./src/api/audit-log.api.ts",
     "./api/client": "./src/api/client.ts",
     "./api/user": "./src/api/user.api.ts",
     "./context/auth": "./src/context/auth-context.tsx",
@@ -21,6 +22,7 @@
     "./lib/socket": "./src/lib/socket.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./types/api": "./src/types/api.ts",
+    "./types/audit-log": "./src/types/audit-log.ts",
     "./types/auth": "./src/types/auth.ts"
   },
   "scripts": {

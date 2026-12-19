@@ -1,6 +1,15 @@
 import { downloadCsv } from '@sagana/shared/lib/csv-utils'
 import { formatDate } from '@sagana/shared/lib/utils'
 import {
+  formatAuditActionLabel,
+  formatAuditDateParts,
+  formatAuditEntityLabel,
+  formatAuditRoleLabel,
+  getAuditActorName,
+  getAuditTargetInfo,
+  type AuditLog,
+} from '@sagana/shared/types/audit-log'
+import {
   getAdminDisplayName,
   getMachineAllocatedByName,
   getMachineDisplayName,
@@ -399,4 +408,126 @@ export function exportSingleMachineCsv({
       : [[...baseFields, '--', '--', '--', '--']]
 
   downloadCsv(`machine-${machine.id}-${getTimestampSuffix()}`, headers, rows)
+}
+
+export interface ExportAuditLogsOptions {
+  logs: AuditLog[]
+  barangayLabel?: string
+  actorRole?: string
+  entityType?: string
+  action?: string
+  dateRange?: string
+  search?: string
+}
+
+const AUDIT_LOG_PDF_COLUMNS: PdfTableColumn[] = [
+  { header: 'Timestamp', width: 32 },
+  { header: 'Actor', width: 30 },
+  { header: 'Barangay', width: 26 },
+  { header: 'Action', width: 28 },
+  { header: 'Entity', width: 24 },
+  { header: 'Description', width: 38 },
+]
+
+export function buildAuditLogExportRows(logs: AuditLog[]): string[][] {
+  return logs.map((log) => {
+    const { date, time } = formatAuditDateParts(log.createdAt)
+    const target = getAuditTargetInfo(log)
+    return [
+      `${date} ${time}`,
+      `${getAuditActorName(log)} (${formatAuditRoleLabel(log.actorRole)})`,
+      log.barangay?.name || (log.barangayId ? log.barangayId : 'Global'),
+      formatAuditActionLabel(log.action),
+      log.entityId ? `${target.typeLabel}: ${log.entityId}` : target.typeLabel,
+      log.description,
+    ]
+  })
+}
+
+export function exportAuditLogsPdf({
+  logs,
+  barangayLabel = 'All Barangays',
+  actorRole = 'all',
+  entityType = 'all',
+  action = 'all',
+  dateRange = 'all',
+  search = '',
+}: ExportAuditLogsOptions): void {
+  const scopeLabel = [
+    actorRole !== 'all' ? formatAuditRoleLabel(actorRole) : null,
+    entityType !== 'all' ? formatAuditEntityLabel(entityType) : null,
+    action !== 'all' ? formatAuditActionLabel(action) : null,
+    search.trim() ? `"${search.trim()}"` : null,
+  ]
+    .filter(Boolean)
+    .join(' • ')
+
+  exportTablePdf({
+    title: 'Audit Logs Report',
+    headerTitle: 'Superadmin Audit Logs Report',
+    metadata: [
+      { label: 'Barangay Scope', value: barangayLabel },
+      { label: 'Date Range', value: formatPdfDateRange(dateRange) },
+      { label: 'Role Filter', value: actorRole === 'all' ? 'All Roles' : formatAuditRoleLabel(actorRole) },
+    ],
+    summary: `Summary: ${logs.length} matching audit log${logs.length === 1 ? '' : 's'}${scopeLabel ? ` • Filters: ${scopeLabel}` : ''}`,
+    columns: AUDIT_LOG_PDF_COLUMNS,
+    rows: buildAuditLogExportRows(logs),
+    emptyMessage: 'No audit logs match the current filters',
+  })
+}
+
+export function exportAuditLogsCsv({
+  logs,
+  barangayLabel = 'All Barangays',
+  actorRole = 'all',
+  entityType = 'all',
+  action = 'all',
+  dateRange = 'all',
+  search = '',
+}: ExportAuditLogsOptions): void {
+  const headers = [
+    'Log ID',
+    'Timestamp',
+    'Actor',
+    'Actor Role',
+    'Actor ID',
+    'Barangay',
+    'Action',
+    'Entity Type',
+    'Entity ID',
+    'Description',
+    'Details',
+    'Applied Barangay Filter',
+    'Applied Role Filter',
+    'Applied Entity Filter',
+    'Applied Action Filter',
+    'Applied Date Range',
+    'Applied Search',
+  ]
+
+  const rows = logs.map((log) => {
+    const { date, time } = formatAuditDateParts(log.createdAt)
+    return [
+      log.id,
+      `${date} ${time}`,
+      getAuditActorName(log),
+      formatAuditRoleLabel(log.actorRole),
+      log.actorId ?? '--',
+      log.barangay?.name || (log.barangayId ? log.barangayId : 'Global'),
+      formatAuditActionLabel(log.action),
+      formatAuditEntityLabel(log.entityType),
+      log.entityId ?? '--',
+      log.description,
+      log.details ? JSON.stringify(log.details) : '--',
+      barangayLabel,
+      actorRole === 'all' ? 'All Roles' : formatAuditRoleLabel(actorRole),
+      entityType === 'all' ? 'All Entities' : formatAuditEntityLabel(entityType),
+      action === 'all' ? 'All Actions' : formatAuditActionLabel(action),
+      formatPdfDateRange(dateRange),
+      search.trim() || 'None',
+    ]
+  })
+
+  downloadCsv(`superadmin-audit-logs-${getTimestampSuffix()}`, headers, rows)
 }

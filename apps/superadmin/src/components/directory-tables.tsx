@@ -216,18 +216,20 @@ export function AdminsTable({
               <p className="text-xs text-text-email truncate mb-2">{admin.email}</p>
               <div className="flex items-center justify-between text-xs text-text-email">
                 <span>Created {formatDate(admin.createdAt)}</span>
-                {onSuspendClick && admin.status !== 'suspended' && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onSuspendClick(admin)
-                    }}
-                    className="font-semibold text-destructive hover:opacity-80 cursor-pointer"
-                  >
-                    Suspend
-                  </button>
-                )}
+                {onSuspendClick &&
+                  admin.status !== 'suspended' &&
+                  admin.status !== 'pending' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onSuspendClick(admin)
+                      }}
+                      className="font-semibold text-destructive hover:opacity-80 cursor-pointer"
+                    >
+                      Suspend
+                    </button>
+                  )}
               </div>
             </div>
           )
@@ -327,17 +329,19 @@ export function AdminsTable({
                     {formatDate(admin.createdAt)}
                   </td>
                   <td className="py-2.5 text-right pr-2" onClick={(e) => e.stopPropagation()}>
-                    {onSuspendClick && admin.status !== 'suspended' && (
-                      <button
-                        type="button"
-                        onClick={() => onSuspendClick(admin)}
-                        aria-label={`Suspend ${name}`}
-                        className="inline-flex items-center gap-1 text-[13px] font-semibold leading-none text-destructive hover:opacity-80 transition-opacity cursor-pointer"
-                      >
-                        <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Suspend</span>
-                      </button>
-                    )}
+                    {onSuspendClick &&
+                      admin.status !== 'suspended' &&
+                      admin.status !== 'pending' && (
+                        <button
+                          type="button"
+                          onClick={() => onSuspendClick(admin)}
+                          aria-label={`Suspend ${name}`}
+                          className="inline-flex items-center gap-1 text-[13px] font-semibold leading-none text-destructive hover:opacity-80 transition-opacity cursor-pointer"
+                        >
+                          <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Suspend</span>
+                        </button>
+                      )}
                   </td>
                 </tr>
               )

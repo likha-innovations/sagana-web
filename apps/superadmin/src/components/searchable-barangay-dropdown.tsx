@@ -12,6 +12,7 @@ interface SearchableBarangayDropdownProps {
   isLoading?: boolean
   placeholder?: string
   ariaLabel?: string
+  portalContainer?: HTMLElement | null
 }
 
 export function SearchableBarangayDropdown({
@@ -22,6 +23,7 @@ export function SearchableBarangayDropdown({
   isLoading = false,
   placeholder = 'Select barangay',
   ariaLabel = 'Select barangay',
+  portalContainer,
 }: SearchableBarangayDropdownProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -48,6 +50,14 @@ export function SearchableBarangayDropdown({
   const computePos = () => {
     if (!triggerRef.current) return null
     const rect = triggerRef.current.getBoundingClientRect()
+    if (portalContainer) {
+      const hostRect = portalContainer.getBoundingClientRect()
+      return {
+        top: rect.bottom - hostRect.top + 6,
+        left: rect.left - hostRect.left,
+        width: rect.width,
+      }
+    }
     return {
       top: rect.bottom + 6,
       left: rect.left,
@@ -73,25 +83,43 @@ export function SearchableBarangayDropdown({
 
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        e.stopPropagation()
+        e.stopImmediatePropagation()
         setIsOpen(false)
+        triggerRef.current?.focus()
       }
     }
 
-    const handleReposition = () => setMenuPos(computePos())
+    const handleReposition = () => {
+      if (!triggerRef.current) return
+      const rect = triggerRef.current.getBoundingClientRect()
+      if (portalContainer) {
+        const hostRect = portalContainer.getBoundingClientRect()
+        setMenuPos({
+          top: rect.bottom - hostRect.top + 6,
+          left: rect.left - hostRect.left,
+          width: rect.width,
+        })
+        return
+      }
+      setMenuPos({
+        top: rect.bottom + 6,
+        left: rect.left,
+        width: rect.width,
+      })
+    }
 
     document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('keydown', handleEscape)
+    document.addEventListener('keydown', handleEscape, true)
     window.addEventListener('scroll', handleReposition, true)
     window.addEventListener('resize', handleReposition)
     return () => {
       clearTimeout(timer)
       document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleEscape)
+      document.removeEventListener('keydown', handleEscape, true)
       window.removeEventListener('scroll', handleReposition, true)
       window.removeEventListener('resize', handleReposition)
     }
-  }, [isOpen])
+  }, [isOpen, portalContainer])
 
   const handleToggle = () => {
     if (isOpen) {
@@ -135,7 +163,12 @@ export function SearchableBarangayDropdown({
           <div
             ref={popupRef}
             role="listbox"
-            style={{ position: 'fixed', ...menuPos } as CSSProperties}
+            style={
+              {
+                position: portalContainer ? 'absolute' : 'fixed',
+                ...menuPos,
+              } as CSSProperties
+            }
             className="z-80 rounded-2xl border border-border bg-[#FDFCF7] p-2 shadow-[0_12px_32px_rgba(65,65,65,0.14)] animate-in fade-in zoom-in-95 duration-150"
           >
             <div className="relative mb-2">
@@ -144,10 +177,15 @@ export function SearchableBarangayDropdown({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(sanitizeNoEmoji(e.target.value))}
-                onPaste={(e) => {
-                  e.preventDefault()
-                  const pasted = e.clipboardData.getData('text')
-                  setQuery(sanitizeNoEmoji(pasted))
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    if (filtered.length > 0) {
+                      onChange(filtered[0].id)
+                      setIsOpen(false)
+                      triggerRef.current?.focus()
+                    }
+                  }
                 }}
                 placeholder="Search barangay..."
                 aria-label="Search barangay"
@@ -184,6 +222,7 @@ export function SearchableBarangayDropdown({
                       onClick={() => {
                         onChange(barangay.id)
                         setIsOpen(false)
+                        triggerRef.current?.focus()
                       }}
                       className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-left transition-colors cursor-pointer ${
                         isSelected
@@ -199,7 +238,7 @@ export function SearchableBarangayDropdown({
               )}
             </div>
           </div>,
-          document.body
+          portalContainer ?? document.body
         )}
     </div>
   )

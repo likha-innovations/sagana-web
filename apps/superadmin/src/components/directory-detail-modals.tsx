@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type ClipboardEvent } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowUpDown,
   Ban,
@@ -7,6 +8,7 @@ import {
   KeyRound,
   Loader2,
   RefreshCw,
+  RotateCcw,
   ScrollText,
   Search,
   ShieldCheck,
@@ -18,12 +20,15 @@ import { toast } from 'sonner'
 import { ExportDropdown } from '@sagana/ui'
 import { useDialogFocus } from '@sagana/shared/hooks/use-dialog-focus'
 import { formatDate } from '@sagana/shared/lib/utils'
+import { superadminApi } from '@/api/superadmin.api'
 import {
+  superadminKeys,
   useAdminActivityLogs,
   useBarangayActivityLogs,
   useBarangayCode,
   useBarangayMachines,
   useBarangayOperators,
+  useDeleteAdmin,
   useDeleteBarangay,
   useDeleteMachine,
   useMachineAuditLogs,
@@ -38,6 +43,7 @@ import {
   exportSingleMachineCsv,
   exportSingleMachinePdf,
 } from '@/lib/export-reports'
+import { resolveRegistrationCode } from '@/lib/directory-filters'
 import { sanitizeNoEmoji, sanitizePersonNameInput } from '@/lib/input-validation'
 import {
   getAdminDisplayName,
@@ -52,7 +58,7 @@ import {
   type SuperadminAuditLog,
   type SuperadminMachine,
 } from '@/types/admin'
-import { TypedConfirmModal } from './confirm-modals'
+import { ActionConfirmModal, TypedConfirmModal } from './confirm-modals'
 
 function formatActivityType(action: string): string {
   return action
@@ -154,23 +160,34 @@ function AdminDetailModalContent({
   const [firstName, setFirstName] = useState(initial.firstName)
   const [lastName, setLastName] = useState(initial.lastName)
   const [showSuspendConfirm, setShowSuspendConfirm] = useState(false)
+  const [showRestoreConfirm, setShowRestoreConfirm] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showCancelInviteConfirm, setShowCancelInviteConfirm] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
 
   const updateAdminMutation = useUpdateAdmin()
   const updateStatusMutation = useUpdateAdminStatus()
   const resetPasswordMutation = useResetAdminPassword()
+  const deleteAdminMutation = useDeleteAdmin()
   const { data: logs = [], isLoading: isLogsLoading } = useAdminActivityLogs(admin.id)
+
+  const hasOpenConfirm =
+    showSuspendConfirm ||
+    showRestoreConfirm ||
+    showDeleteConfirm ||
+    showCancelInviteConfirm
 
   const isBusy =
     updateAdminMutation.isPending ||
     updateStatusMutation.isPending ||
-    resetPasswordMutation.isPending
+    resetPasswordMutation.isPending ||
+    deleteAdminMutation.isPending
 
   useDialogFocus({
-    isOpen: !showSuspendConfirm,
+    isOpen: !hasOpenConfirm,
     dialogRef,
     onClose: () => {
-      if (!isBusy && !showSuspendConfirm) onClose()
+      if (!isBusy && !hasOpenConfirm) onClose()
     },
   })
 
@@ -179,6 +196,8 @@ function AdminDetailModalContent({
     lastName.trim() !== initial.lastName.trim()
   const isNameValid = firstName.trim().length >= 2 && lastName.trim().length >= 2
   const isSuspended = admin.status === 'suspended'
+  const isPending = admin.status === 'pending'
+  const isActive = !isSuspended && !isPending
 
   const handleSave = async () => {
     if (!isNameValid) {
@@ -216,14 +235,70 @@ function AdminDetailModalContent({
     }
   }
 
+  const handleConfirmRestore = async () => {
+    try {
+      await updateStatusMutation.mutateAsync({
+        id: admin.id,
+        status: 'active',
+      })
+      setShowRestoreConfirm(false)
+      toast.success(`${getAdminDisplayName(admin)} restored`)
+      onClose()
+    } catch (err: unknown) {
+      setShowRestoreConfirm(false)
+      toast.error(
+        err instanceof Error ? err.message : 'Failed to restore admin account'
+      )
+    }
+  }
+
+  const handleConfirmCancelInvite = async () => {
+    if (admin.status !== 'pending') {
+      setShowCancelInviteConfirm(false)
+      toast.error('This admin is no longer pending. Refresh before deleting.')
+      return
+    }
+    await handleConfirmDeleteAdmin()
+  }
+
+  const handleConfirmDeleteAdmin = async () => {
+    try {
+      await deleteAdminMutation.mutateAsync(admin.id)
+      setShowDeleteConfirm(false)
+      setShowCancelInviteConfirm(false)
+      toast.success(
+        isPending
+          ? `Invite for ${getAdminDisplayName(admin)} cancelled and account removed`
+          : `${getAdminDisplayName(admin)} permanently deleted`
+      )
+      onClose()
+    } catch (err: unknown) {
+      setShowDeleteConfirm(false)
+      setShowCancelInviteConfirm(false)
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : isPending
+            ? 'Failed to cancel invite'
+            : 'Failed to delete admin account'
+      )
+    }
+  }
+
   const handleHelpResetPassword = async () => {
     try {
       const res = await resetPasswordMutation.mutateAsync(admin.id)
       if (res.emailSent) {
-        toast.success(`New temporary password sent to ${admin.email}`)
+        toast.success(
+          isPending
+            ? `Invite email resent to ${admin.email}`
+            : `New temporary password sent to ${admin.email}`
+        )
       } else {
         toast.info(
-          `Password reset for ${admin.email}, but email delivery failed.`
+          isPending
+            ? `Temporary password regenerated for ${admin.email}, but email delivery failed.`
+            : `Password reset for ${admin.email}, but email delivery failed.`
         )
       }
     } catch (err: unknown) {
@@ -242,13 +317,13 @@ function AdminDetailModalContent({
       >
         <div
           className="fixed inset-0"
-          onClick={isBusy || showSuspendConfirm ? undefined : onClose}
+          onClick={isBusy || hasOpenConfirm ? undefined : onClose}
           aria-hidden="true"
         />
 
         <div
           ref={dialogRef}
-          inert={showSuspendConfirm}
+          inert={hasOpenConfirm}
           tabIndex={-1}
           className="relative w-full max-w-185 max-h-[90vh] overflow-y-auto rounded-[22px] sm:rounded-[28px] bg-[#F8F7F2] shadow-2xl animate-in zoom-in-95 duration-200 outline-none"
         >
@@ -276,19 +351,28 @@ function AdminDetailModalContent({
                 >
                   First Name
                 </label>
-                <input
-                  id="admin-detail-first-name"
-                  type="text"
-                  value={firstName}
-                  onChange={(e) => setFirstName(sanitizePersonNameInput(e.target.value))}
-                  onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                    e.preventDefault()
-                    setFirstName(
-                      sanitizePersonNameInput(e.clipboardData.getData('text'))
-                    )
-                  }}
-                  className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
-                />
+                {isSuspended ? (
+                  <div
+                    id="admin-detail-first-name"
+                    className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate"
+                  >
+                    {initial.firstName || '--'}
+                  </div>
+                ) : (
+                  <input
+                    id="admin-detail-first-name"
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(sanitizePersonNameInput(e.target.value))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && hasChanges && isNameValid && !isBusy) {
+                        e.preventDefault()
+                        void handleSave()
+                      }
+                    }}
+                    className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
+                  />
+                )}
               </div>
 
               <div>
@@ -298,19 +382,28 @@ function AdminDetailModalContent({
                 >
                   Last Name
                 </label>
-                <input
-                  id="admin-detail-last-name"
-                  type="text"
-                  value={lastName}
-                  onChange={(e) => setLastName(sanitizePersonNameInput(e.target.value))}
-                  onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                    e.preventDefault()
-                    setLastName(
-                      sanitizePersonNameInput(e.clipboardData.getData('text'))
-                    )
-                  }}
-                  className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
-                />
+                {isSuspended ? (
+                  <div
+                    id="admin-detail-last-name"
+                    className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 flex items-center text-xs text-text-email truncate"
+                  >
+                    {initial.lastName || '--'}
+                  </div>
+                ) : (
+                  <input
+                    id="admin-detail-last-name"
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(sanitizePersonNameInput(e.target.value))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && hasChanges && isNameValid && !isBusy) {
+                        e.preventDefault()
+                        void handleSave()
+                      }
+                    }}
+                    className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
+                  />
+                )}
               </div>
             </div>
 
@@ -368,34 +461,88 @@ function AdminDetailModalContent({
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
               <div className="flex flex-wrap items-center gap-2.5">
-                {!isSuspended && (
-                  <button
-                    type="button"
-                    onClick={() => setShowSuspendConfirm(true)}
-                    disabled={isBusy}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-[#F8C1C4] bg-transparent px-4 text-xs font-semibold text-[#D92D20] hover:bg-[#FFEAEB] transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Suspend</span>
-                  </button>
+                {isActive && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowSuspendConfirm(true)}
+                      disabled={isBusy}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-[#F8C1C4] bg-transparent px-4 text-xs font-semibold text-[#D92D20] hover:bg-[#FFEAEB] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Suspend</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleHelpResetPassword()}
+                      disabled={isBusy}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-border bg-transparent px-4 text-xs font-semibold text-foreground hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {resetPasswordMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>Help Reset Password</span>
+                    </button>
+                  </>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => void handleHelpResetPassword()}
-                  disabled={isBusy}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-border bg-transparent px-4 text-xs font-semibold text-foreground hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {resetPasswordMutation.isPending ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>Help Reset Password</span>
-                </button>
+                {isPending && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelInviteConfirm(true)}
+                      disabled={isBusy}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-[#F8C1C4] bg-transparent px-4 text-xs font-semibold text-[#D92D20] hover:bg-[#FFEAEB] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Cancel / Delete Invite</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleHelpResetPassword()}
+                      disabled={isBusy}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-border bg-transparent px-4 text-xs font-semibold text-foreground hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {resetPasswordMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>Resend Invite</span>
+                    </button>
+                  </>
+                )}
+
+                {isSuspended && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowRestoreConfirm(true)}
+                      disabled={isBusy}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-border bg-transparent px-4 text-xs font-semibold text-primary hover:bg-[#E4F4D6]/40 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Restore</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowDeleteConfirm(true)}
+                      disabled={isBusy}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-[#F8C1C4] bg-transparent px-4 text-xs font-semibold text-[#D92D20] hover:bg-[#FFEAEB] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Permanent Delete</span>
+                    </button>
+                  </>
+                )}
               </div>
 
-              {hasChanges && (
+              {!isSuspended && hasChanges && (
                 <button
                   type="button"
                   onClick={() => void handleSave()}
@@ -433,6 +580,72 @@ function AdminDetailModalContent({
         tone="danger"
         onConfirm={handleConfirmSuspend}
         onCancel={() => setShowSuspendConfirm(false)}
+      />
+
+      <ActionConfirmModal
+        isOpen={showRestoreConfirm}
+        title="Restore Admin Account?"
+        message={
+          <>
+            Are you sure you want to restore{' '}
+            <span className="font-semibold text-foreground">
+              {getAdminDisplayName(admin)}
+            </span>
+            ? Their account will be reactivated and returned to the main admin table.
+          </>
+        }
+        confirmLabel="Yes, restore"
+        cancelLabel="Cancel"
+        processingLabel="Restoring..."
+        icon={RotateCcw}
+        isLoading={updateStatusMutation.isPending}
+        onConfirm={handleConfirmRestore}
+        onCancel={() => setShowRestoreConfirm(false)}
+      />
+
+      <ActionConfirmModal
+        isOpen={showCancelInviteConfirm && isPending}
+        title="Cancel Admin Invite?"
+        message={
+          <>
+            Cancelling the pending invite for{' '}
+            <span className="font-semibold text-foreground">
+              {getAdminDisplayName(admin)}
+            </span>{' '}
+            will permanently remove this pending account.
+          </>
+        }
+        confirmLabel="Yes, cancel invite"
+        cancelLabel="Keep invite"
+        processingLabel="Removing..."
+        tone="danger"
+        icon={Trash2}
+        isLoading={deleteAdminMutation.isPending}
+        onConfirm={handleConfirmCancelInvite}
+        onCancel={() => setShowCancelInviteConfirm(false)}
+      />
+
+      <TypedConfirmModal
+        isOpen={showDeleteConfirm}
+        title="Permanently Delete Admin?"
+        message={
+          <>
+            <span className="font-semibold text-foreground">
+              {getAdminDisplayName(admin)}
+            </span>
+            &apos;s account will be permanently deleted, and{' '}
+            <span className="font-semibold text-destructive">
+              this action cannot be undone
+            </span>
+            .
+          </>
+        }
+        keyword="delete"
+        confirmLabel="Yes, delete"
+        processingLabel="Deleting..."
+        tone="danger"
+        onConfirm={handleConfirmDeleteAdmin}
+        onCancel={() => setShowDeleteConfirm(false)}
       />
     </>
   )
@@ -494,9 +707,10 @@ function SearchableEntitySection<T>({
             type="text"
             value={query}
             onChange={(e) => setQuery(sanitizeNoEmoji(e.target.value))}
-            onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-              e.preventDefault()
-              setQuery(sanitizeNoEmoji(e.clipboardData.getData('text')))
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+              }
             }}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
@@ -563,7 +777,11 @@ function BarangayDetailModalContent({
   const updateBarangayMutation = useUpdateBarangay()
   const deleteBarangayMutation = useDeleteBarangay()
   const rotateCodeMutation = useRotateBarangayCode()
-  const { data: codeData, isLoading: isCodeLoading } = useBarangayCode(barangay.id)
+  const {
+    data: codeData,
+    isLoading: isCodeLoading,
+    isError: isCodeError,
+  } = useBarangayCode(barangay.id)
   const { data: logs = [], isLoading: isLogsLoading } = useBarangayActivityLogs(barangay.id)
   const { data: machines = [], isLoading: isMachinesLoading } = useBarangayMachines(barangay.id)
   const { data: operators = [], isLoading: isOperatorsLoading } = useBarangayOperators(barangay.id)
@@ -590,7 +808,11 @@ function BarangayDetailModalContent({
   const hasStatusChanged = status !== initialStatus
   const hasChanges = hasNameChanged || hasStatusChanged
   const isNameValid = name.trim().length > 0 && name.trim().length <= 120
-  const registrationCode = codeData?.code ?? barangay.code ?? '—'
+  const registrationCode = resolveRegistrationCode({
+    codeData,
+    snapshotCode: barangay.code,
+    isError: isCodeError,
+  })
 
   const handleSaveChanges = async () => {
     if (!isNameValid) {
@@ -688,9 +910,11 @@ function BarangayDetailModalContent({
                   maxLength={120}
                   value={name}
                   onChange={(e) => setName(sanitizeNoEmoji(e.target.value))}
-                  onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
-                    e.preventDefault()
-                    setName(sanitizeNoEmoji(e.clipboardData.getData('text')))
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && hasChanges && isNameValid && !isBusy) {
+                      e.preventDefault()
+                      void handleSaveChanges()
+                    }
                   }}
                   className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs font-medium text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
@@ -963,6 +1187,27 @@ function resolveAuditActorUserRef(
   }
 }
 
+function hydrateMachineActors(
+  machine: SuperadminMachine,
+  logs: SuperadminAuditLog[]
+): SuperadminMachine {
+  const registerLogs = logs.filter((l) => l.action === 'machine.register')
+  const operatorRegisterLog = registerLogs.find(
+    (l) => l.actorRole !== 'superadmin'
+  )
+  const superadminAllocateLog = registerLogs.find(
+    (l) => l.actorRole === 'superadmin'
+  )
+
+  return {
+    ...machine,
+    registeredBy:
+      machine.registeredBy ?? resolveAuditActorUserRef(operatorRegisterLog),
+    allocatedBy:
+      machine.allocatedBy ?? resolveAuditActorUserRef(superadminAllocateLog),
+  }
+}
+
 function MachineDetailModalContent({
   machine,
   barangayName,
@@ -972,30 +1217,19 @@ function MachineDetailModalContent({
   barangayName?: string
   onClose: () => void
 }) {
+  const queryClient = useQueryClient()
   const dialogRef = useRef<HTMLDivElement>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
 
   const { data: batches = [], isLoading: isBatchesLoading } = useMachineBatches(machine.id)
   const { data: machineLogs = [] } = useMachineAuditLogs(machine.id)
   const deleteMachineMutation = useDeleteMachine()
 
-  const hydratedMachine = useMemo<SuperadminMachine>(() => {
-    const registerLogs = machineLogs.filter((l) => l.action === 'machine.register')
-    const operatorRegisterLog = registerLogs.find(
-      (l) => l.actorRole !== 'superadmin'
-    )
-    const superadminAllocateLog = registerLogs.find(
-      (l) => l.actorRole === 'superadmin'
-    )
-
-    return {
-      ...machine,
-      registeredBy:
-        machine.registeredBy ?? resolveAuditActorUserRef(operatorRegisterLog),
-      allocatedBy:
-        machine.allocatedBy ?? resolveAuditActorUserRef(superadminAllocateLog),
-    }
-  }, [machine, machineLogs])
+  const hydratedMachine = useMemo<SuperadminMachine>(
+    () => hydrateMachineActors(machine, machineLogs),
+    [machine, machineLogs]
+  )
 
   const allocated = isMachineAllocated(hydratedMachine)
   const resolvedBarangay = allocated
@@ -1019,20 +1253,46 @@ function MachineDetailModalContent({
     }
   }
 
-  const handleExport = (format: 'pdf' | 'csv') => {
+  const handleExport = async (format: 'pdf' | 'csv') => {
+    setIsExporting(true)
     try {
+      const [freshBatches, freshLogs, freshMachines] = await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: superadminKeys.machineBatches(machine.id),
+          queryFn: () => superadminApi.listMachineBatches(machine.id),
+          staleTime: 0,
+        }),
+        queryClient.fetchQuery({
+          queryKey: superadminKeys.machineLogs(machine.id),
+          queryFn: () => superadminApi.listMachineAuditLogs(machine.id),
+          staleTime: 0,
+        }),
+        queryClient.fetchQuery({
+          queryKey: superadminKeys.machines,
+          queryFn: superadminApi.listMachines,
+          staleTime: 0,
+        }),
+      ])
+
+      const freshBase = freshMachines.find((m) => m.id === machine.id) ?? machine
+      const freshHydrated = hydrateMachineActors(freshBase, freshLogs)
+      const freshAllocated = isMachineAllocated(freshHydrated)
+      const freshBarangay = freshAllocated
+        ? barangayName || freshHydrated.barangay?.name || freshHydrated.barangayId || '--'
+        : 'Not Allocated'
+
       if (format === 'pdf') {
         exportSingleMachinePdf({
-          machine: hydratedMachine,
-          batches,
-          barangayName: resolvedBarangay,
+          machine: freshHydrated,
+          batches: freshBatches,
+          barangayName: freshBarangay,
         })
         toast.success('Machine report exported as PDF')
       } else {
         exportSingleMachineCsv({
-          machine: hydratedMachine,
-          batches,
-          barangayName: resolvedBarangay,
+          machine: freshHydrated,
+          batches: freshBatches,
+          barangayName: freshBarangay,
         })
         toast.success('Machine report exported as Spreadsheet (CSV)')
       }
@@ -1040,6 +1300,8 @@ function MachineDetailModalContent({
       toast.error(
         err instanceof Error ? err.message : 'Failed to export machine report'
       )
+    } finally {
+      setIsExporting(false)
     }
   }
 
@@ -1217,6 +1479,7 @@ function MachineDetailModalContent({
               </button>
 
               <ExportDropdown
+                isExporting={isExporting}
                 onExportPdf={() => handleExport('pdf')}
                 onExportSheets={() => handleExport('csv')}
               />
