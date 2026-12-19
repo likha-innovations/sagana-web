@@ -406,7 +406,7 @@ function CreateAdminModalContent({
               </div>
             </div>
           </form>
-          <div ref={setDropdownPortalHost} />
+          <div ref={setDropdownPortalHost} className="relative" />
         </div>
       </div>
 
@@ -607,7 +607,7 @@ function RegisterMachineModalContent({
             </button>
           </div>
         </form>
-        <div ref={setDropdownPortalHost} />
+        <div ref={setDropdownPortalHost} className="relative" />
       </div>
     </div>
   )

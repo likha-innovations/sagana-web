@@ -252,6 +252,15 @@ function AdminDetailModalContent({
     }
   }
 
+  const handleConfirmCancelInvite = async () => {
+    if (admin.status !== 'pending') {
+      setShowCancelInviteConfirm(false)
+      toast.error('This admin is no longer pending. Refresh before deleting.')
+      return
+    }
+    await handleConfirmDeleteAdmin()
+  }
+
   const handleConfirmDeleteAdmin = async () => {
     try {
       await deleteAdminMutation.mutateAsync(admin.id)
@@ -355,6 +364,12 @@ function AdminDetailModalContent({
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(sanitizePersonNameInput(e.target.value))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && hasChanges && isNameValid && !isBusy) {
+                        e.preventDefault()
+                        void handleSave()
+                      }
+                    }}
                     className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                   />
                 )}
@@ -380,6 +395,12 @@ function AdminDetailModalContent({
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(sanitizePersonNameInput(e.target.value))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && hasChanges && isNameValid && !isBusy) {
+                        e.preventDefault()
+                        void handleSave()
+                      }
+                    }}
                     className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                   />
                 )}
@@ -583,7 +604,7 @@ function AdminDetailModalContent({
       />
 
       <ActionConfirmModal
-        isOpen={showCancelInviteConfirm}
+        isOpen={showCancelInviteConfirm && isPending}
         title="Cancel Admin Invite?"
         message={
           <>
@@ -600,7 +621,7 @@ function AdminDetailModalContent({
         tone="danger"
         icon={Trash2}
         isLoading={deleteAdminMutation.isPending}
-        onConfirm={handleConfirmDeleteAdmin}
+        onConfirm={handleConfirmCancelInvite}
         onCancel={() => setShowCancelInviteConfirm(false)}
       />
 
@@ -686,6 +707,11 @@ function SearchableEntitySection<T>({
             type="text"
             value={query}
             onChange={(e) => setQuery(sanitizeNoEmoji(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+              }
+            }}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
             className="h-8.5 w-full rounded-xl border border-border bg-transparent pl-3 pr-8 text-xs text-foreground placeholder:text-text-secondary outline-none focus:border-primary"
@@ -884,6 +910,12 @@ function BarangayDetailModalContent({
                   maxLength={120}
                   value={name}
                   onChange={(e) => setName(sanitizeNoEmoji(e.target.value))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && hasChanges && isNameValid && !isBusy) {
+                      e.preventDefault()
+                      void handleSaveChanges()
+                    }
+                  }}
                   className="h-11 sm:h-12 w-full rounded-[14px] sm:rounded-[18px] border border-border bg-transparent px-4 text-xs font-medium text-foreground outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
               </div>

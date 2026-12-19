@@ -109,13 +109,13 @@ export function SearchableBarangayDropdown({
     }
 
     document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('keydown', handleEscape)
+    document.addEventListener('keydown', handleEscape, true)
     window.addEventListener('scroll', handleReposition, true)
     window.addEventListener('resize', handleReposition)
     return () => {
       clearTimeout(timer)
       document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleEscape)
+      document.removeEventListener('keydown', handleEscape, true)
       window.removeEventListener('scroll', handleReposition, true)
       window.removeEventListener('resize', handleReposition)
     }
@@ -177,6 +177,16 @@ export function SearchableBarangayDropdown({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(sanitizeNoEmoji(e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    if (filtered.length > 0) {
+                      onChange(filtered[0].id)
+                      setIsOpen(false)
+                      triggerRef.current?.focus()
+                    }
+                  }
+                }}
                 placeholder="Search barangay..."
                 aria-label="Search barangay"
                 className="h-9 w-full rounded-xl border border-border bg-white pl-3 pr-8 text-xs text-foreground placeholder:text-text-secondary outline-none focus:border-primary"

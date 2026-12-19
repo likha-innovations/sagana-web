@@ -119,4 +119,58 @@ describe('shared audit-log.api', () => {
     )
     expect(all.map((l) => l.id)).toEqual(['AD-1', 'AD-2', 'AD-3'])
   })
+
+  it('searches across all batches when search text is provided', async () => {
+    const sampleRow = (i: number, description: string) => ({
+      id: `AD-${i}`,
+      actorId: 'sa_1',
+      actorRole: 'superadmin',
+      barangayId: 'brgy_176',
+      action: 'admin.create',
+      entityType: 'user',
+      entityId: `u_${i}`,
+      description,
+      details: null,
+      createdAt: '2026-12-18T00:00:00.000Z',
+    })
+
+    const firstBatch = Array.from({ length: 200 }, (_, i) =>
+      sampleRow(i + 1, `Routine action ${i + 1}`)
+    )
+    const secondBatch = [sampleRow(201, 'Needle record in second batch')]
+
+    jest
+      .mocked(api.get)
+      .mockResolvedValueOnce({
+        items: firstBatch,
+        total: 201,
+        limit: 200,
+        offset: 0,
+      })
+      .mockResolvedValueOnce({
+        items: secondBatch,
+        total: 201,
+        limit: 200,
+        offset: 200,
+      })
+
+    const result = await fetchAuditLogs({
+      search: 'needle',
+      barangayId: 'brgy_176',
+      page: 1,
+      pageSize: 10,
+    })
+
+    expect(api.get).toHaveBeenCalledTimes(2)
+    expect(api.get).toHaveBeenNthCalledWith(
+      1,
+      '/audit-logs?barangayId=brgy_176&offset=0&limit=200'
+    )
+    expect(api.get).toHaveBeenNthCalledWith(
+      2,
+      '/audit-logs?barangayId=brgy_176&offset=200&limit=200'
+    )
+    expect(result.total).toBe(1)
+    expect(result.data.map((l) => l.id)).toEqual(['AD-201'])
+  })
 })

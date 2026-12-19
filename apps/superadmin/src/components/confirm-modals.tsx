@@ -81,6 +81,12 @@ export function ActionConfirmModal({
       <div
         ref={dialogRef}
         tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && e.target === dialogRef.current && !isBusy) {
+            e.preventDefault()
+            void handleConfirmClick()
+          }
+        }}
         className="relative w-full max-w-[420px] rounded-[20px] sm:rounded-[24px] bg-white p-5 sm:p-6 shadow-2xl border border-border animate-in zoom-in-95 duration-200 outline-none"
       >
         <div className="flex justify-center mb-3.5">
@@ -217,56 +223,66 @@ function TypedConfirmModalContent({
           {message}
         </div>
 
-        <div className="mt-4">
-          <label
-            htmlFor="typed-confirm-input"
-            className="block text-xs font-normal text-foreground mb-1.5"
-          >
-            Type <span className="font-bold">{keyword}</span> to continue
-          </label>
-          <input
-            id="typed-confirm-input"
-            type="text"
-            value={typed}
-            onChange={(e) => setTyped(sanitizeNoEmoji(e.target.value))}
-            placeholder={keyword}
-            disabled={isSubmitting}
-            className="h-11 w-full rounded-[14px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
-          />
-        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void handleConfirm()
+          }}
+        >
+          <div className="mt-4">
+            <label
+              htmlFor="typed-confirm-input"
+              className="block text-xs font-normal text-[#666666] mb-1.5"
+            >
+              Type{' '}
+              <code className="mx-0.5 rounded-md border border-border bg-[#F3F2EC] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                {keyword}
+              </code>{' '}
+              to continue
+            </label>
+            <input
+              id="typed-confirm-input"
+              type="text"
+              value={typed}
+              onChange={(e) => setTyped(sanitizeNoEmoji(e.target.value))}
+              placeholder={keyword}
+              disabled={isSubmitting}
+              className="h-11 w-full rounded-[14px] border border-border bg-transparent px-4 text-xs text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20"
+            />
+          </div>
 
-        <div className="mt-5 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isSubmitting}
-            className="flex-1 h-11 sm:h-[46px] rounded-[14px] border border-border bg-white text-[13px] font-medium text-[#555555] hover:bg-[#F7F6F1] transition-all cursor-pointer disabled:opacity-50"
-          >
-            {cancelLabel}
-          </button>
+          <div className="mt-5 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isSubmitting}
+              className="flex-1 h-11 sm:h-[46px] rounded-[14px] border border-border bg-white text-[13px] font-medium text-[#555555] hover:bg-[#F7F6F1] transition-all cursor-pointer disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => void handleConfirm()}
-            disabled={!isMatched || isSubmitting}
-            className={`flex-1 h-11 sm:h-[46px] rounded-[14px] text-[13px] font-medium text-white shadow-xs transition-all flex items-center justify-center gap-2 ${
-              !isMatched || isSubmitting
-                ? 'bg-text-secondary cursor-not-allowed opacity-70'
-                : tone === 'danger'
-                  ? 'bg-[#D92D20] hover:bg-[#B42318] active:bg-[#912018] cursor-pointer'
-                  : 'bg-primary hover:bg-[#627515] active:bg-[#536312] cursor-pointer'
-            }`}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>{processingLabel}</span>
-              </>
-            ) : (
-              <span>{confirmLabel}</span>
-            )}
-          </button>
-        </div>
+            <button
+              type="submit"
+              disabled={!isMatched || isSubmitting}
+              className={`flex-1 h-11 sm:h-[46px] rounded-[14px] text-[13px] font-medium text-white shadow-xs transition-all flex items-center justify-center gap-2 ${
+                !isMatched || isSubmitting
+                  ? 'bg-text-secondary cursor-not-allowed opacity-70'
+                  : tone === 'danger'
+                    ? 'bg-[#D92D20] hover:bg-[#B42318] active:bg-[#912018] cursor-pointer'
+                    : 'bg-primary hover:bg-[#627515] active:bg-[#536312] cursor-pointer'
+              }`}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>{processingLabel}</span>
+                </>
+              ) : (
+                <span>{confirmLabel}</span>
+              )}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   )

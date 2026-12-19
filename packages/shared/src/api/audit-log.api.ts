@@ -151,7 +151,9 @@ export async function fetchAuditLogs(
     }
   }
 
-  const res = await auditLogApi.list({
+  // ponytail: backend /audit-logs has no search param; reuse fetchAllAuditLogs so table matches export
+  const filtered = await fetchAllAuditLogs({
+    search: trimmedSearch,
     barangayId,
     entityType,
     entityId,
@@ -160,11 +162,7 @@ export async function fetchAuditLogs(
     action,
     from,
     to,
-    offset: 0,
-    limit: 200,
   })
-
-  const filtered = res.items.filter((log) => matchesAuditLogSearch(log, trimmedSearch))
   return paginateList(filtered, Math.max(1, page), pageSize)
 }
 

@@ -281,6 +281,13 @@ export function AuditLogsPage() {
                 setSearch(sanitizeNoEmoji(e.target.value))
                 setPage(1)
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  setPage(1)
+                  void refetch()
+                }
+              }}
               placeholder="Search actor, entity ID, or description..."
               className="h-11 sm:h-13 w-full rounded-[14px] border border-border bg-white px-4 pr-11 text-xs leading-[140%] text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/30"
             />
