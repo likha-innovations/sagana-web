@@ -6,7 +6,7 @@ export function NotFoundPage() {
       <h1 className="text-3xl font-bold tracking-tight text-foreground">
         Page not found
       </h1>
-      <p className="text-base text-text-secondary">
+      <p className="text-base text-text-email">
         The requested route does not exist.
       </p>
       <Link

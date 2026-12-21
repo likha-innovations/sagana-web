@@ -5,7 +5,7 @@ export function ContactPage() {
       <p className="max-w-xl text-base text-foreground">
         Contact page placeholder.
       </p>
-      <p className="text-sm text-text-secondary">
+      <p className="text-sm text-text-email">
         Edit{' '}
         <code className="rounded border border-border px-1.5 py-0.5 text-xs text-foreground">
           src/routes/contact.tsx

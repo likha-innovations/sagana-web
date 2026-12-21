@@ -29,7 +29,7 @@ export function SiteLayout() {
                   `inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                     isActive
                       ? 'text-primary'
-                      : 'text-text-secondary hover:text-foreground'
+                      : 'text-text-email hover:text-foreground'
                   }`
                 }
               >
@@ -45,7 +45,7 @@ export function SiteLayout() {
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-6 py-5 text-sm text-text-secondary">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-6 py-5 text-sm text-text-email">
           <span>Sagana by Likha Innovations</span>
           <span>sagana.likhainnovations.tech</span>
         </div>

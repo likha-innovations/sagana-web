@@ -14,6 +14,10 @@ Starter landing page for `sagana.likhainnovations.tech` (React 19, Vite 8, React
 
 Shared header, navigation, and footer live in `src/layout/site-layout.tsx`.
 
+## Theme & fonts
+
+`src/index.css` mirrors the shared Sagana Tailwind CSS v4 tokens from `packages/ui/src/styles.css` and `sagana-mobile/global.css` (`brand`, `neutral`, `red`, `purple`, `teal`, `green`, `yellow`, telemetry sensor colors, typography scale, and radii). `Spotify Mix` `.woff2` fonts are copied into `public/fonts/` so the app stays standalone on Vercel without depending on `@sagana/shared` or `@sagana/ui`.
+
 ## Local development
 
 From the `sagana-web` root:
