@@ -1,17 +1,21 @@
+import { Route, Routes } from 'react-router'
+import { SiteLayout } from '@/layout/site-layout'
+import { AboutPage } from '@/routes/about'
+import { ContactPage } from '@/routes/contact'
+import { FeaturesPage } from '@/routes/features'
+import { HomePage } from '@/routes/home'
+import { NotFoundPage } from '@/routes/not-found'
+
 export default function App() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-6 py-16 text-center">
-      <h1 className="text-4xl font-bold tracking-tight text-primary">Sagana</h1>
-      <p className="mt-3 text-base text-text-secondary">
-        sagana.likhainnovations.tech
-      </p>
-      <p className="mt-6 max-w-md text-sm leading-relaxed text-foreground">
-        Landing page starter. Edit{' '}
-        <code className="rounded border border-border px-1.5 py-0.5 text-xs">
-          src/App.tsx
-        </code>{' '}
-        to start building.
-      </p>
-    </main>
+    <Routes>
+      <Route element={<SiteLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="about" element={<AboutPage />} />
+        <Route path="features" element={<FeaturesPage />} />
+        <Route path="contact" element={<ContactPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   )
 }

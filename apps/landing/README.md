@@ -1,6 +1,18 @@
 # @sagana/landing
 
-Starter landing page for `sagana.likhainnovations.tech` (React 19, Vite 8, Tailwind CSS v4, TypeScript).
+Starter landing page for `sagana.likhainnovations.tech` (React 19, Vite 8, React Router 8, Tailwind CSS v4, TypeScript).
+
+## Routes
+
+| Path | File | Purpose |
+| --- | --- | --- |
+| `/` | `src/routes/home.tsx` | Home page |
+| `/about` | `src/routes/about.tsx` | About page |
+| `/features` | `src/routes/features.tsx` | Features page |
+| `/contact` | `src/routes/contact.tsx` | Contact page |
+| `*` | `src/routes/not-found.tsx` | 404 fallback |
+
+Shared header, navigation, and footer live in `src/layout/site-layout.tsx`.
 
 ## Local development
 
