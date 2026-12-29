@@ -17,8 +17,10 @@ import type {
   RegisterAndAllocateMachineInput,
   ResetAdminPasswordResult,
   SuperadminAuditLog,
+  SuperadminAuditLogStats,
   SuperadminMachine,
   SuperadminMachineBatch,
+  SuperadminMethaneData,
   SuperadminOperator,
   UpdateAdminInput,
   UpdateBarangayInput,
@@ -29,6 +31,8 @@ export const superadminKeys = {
   admins: ['superadmin', 'admins'] as const,
   barangays: ['superadmin', 'barangays'] as const,
   machines: ['superadmin', 'machines'] as const,
+  batches: ['superadmin', 'batches'] as const,
+  methane: (dateRange = 'all') => ['superadmin', 'methane', dateRange] as const,
   machineBatches: (machineId: string) => ['superadmin', 'machine-batches', machineId] as const,
   machineLogs: (machineId: string) => ['superadmin', 'machine-logs', machineId] as const,
   barangayCode: (barangayId: string) => ['superadmin', 'barangay-code', barangayId] as const,
@@ -38,6 +42,7 @@ export const superadminKeys = {
   barangayMachines: (barangayId: string) => ['superadmin', 'barangay-machines', barangayId] as const,
   barangayOperators: (barangayId: string) => ['superadmin', 'barangay-operators', barangayId] as const,
   auditLogs: (params: AuditLogQueryParams = {}) => ['superadmin', 'audit-logs', params] as const,
+  auditLogStats: ['superadmin', 'audit-logs', 'stats'] as const,
 }
 
 export function useAdmins() {
@@ -273,6 +278,26 @@ export function useMachines() {
   })
 }
 
+export function useBatches() {
+  const { isLoaded, isSignedIn, role } = useAuthContext()
+  return useQuery<SuperadminMachineBatch[]>({
+    queryKey: superadminKeys.batches,
+    queryFn: superadminApi.listBatches,
+    enabled: isLoaded && isSignedIn && role === 'superadmin',
+    staleTime: 1000 * 30,
+  })
+}
+
+export function useMethaneSummary(dateRange = 'all') {
+  const { isLoaded, isSignedIn, role } = useAuthContext()
+  return useQuery<SuperadminMethaneData | null>({
+    queryKey: superadminKeys.methane(dateRange),
+    queryFn: () => superadminApi.getMethaneSummary(dateRange),
+    enabled: isLoaded && isSignedIn && role === 'superadmin',
+    staleTime: 1000 * 30,
+  })
+}
+
 export function useMachineBatches(machineId?: string) {
   const { isLoaded, isSignedIn, role } = useAuthContext()
   return useQuery<SuperadminMachineBatch[]>({
@@ -345,6 +370,16 @@ export function useSuperadminAuditLogs(params: AuditLogQueryParams = {}) {
   return useQuery<AuditLogListResponse>({
     queryKey: superadminKeys.auditLogs(params),
     queryFn: () => fetchAuditLogs(params),
+    enabled: isLoaded && isSignedIn && role === 'superadmin',
+    staleTime: 1000 * 30,
+  })
+}
+
+export function useSuperadminAuditLogStats() {
+  const { isLoaded, isSignedIn, role } = useAuthContext()
+  return useQuery<SuperadminAuditLogStats>({
+    queryKey: superadminKeys.auditLogStats,
+    queryFn: superadminApi.getAuditLogStats,
     enabled: isLoaded && isSignedIn && role === 'superadmin',
     staleTime: 1000 * 30,
   })
