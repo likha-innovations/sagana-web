@@ -8,6 +8,7 @@ const LOGO_ASPECT_RATIO = 661 / 153
 
 export const SAGANA_BRAND = {
   primary: [113, 134, 25] as [number, number, number],
+  primaryDark: [86, 109, 27] as [number, number, number],
   textDark: [31, 41, 55] as [number, number, number],
   textMuted: [100, 116, 139] as [number, number, number],
   bgMuted: [248, 250, 252] as [number, number, number],
@@ -15,6 +16,8 @@ export const SAGANA_BRAND = {
   altRow: [249, 250, 251] as [number, number, number],
   white: [255, 255, 255] as [number, number, number],
 }
+
+export { autoTable }
 
 export interface HeaderMetadataItem {
   label: string
@@ -48,17 +51,7 @@ export function formatPdfDateRange(value?: string): string {
   return formatSuperadminDateRangeLabel(value)
 }
 
-export function exportTablePdf({
-  title,
-  headerTitle,
-  tabTitle,
-  subtitle,
-  metadata,
-  summary,
-  columns,
-  rows,
-  emptyMessage,
-}: ExportTablePdfConfig): void {
+export function createBasePdfDoc(title: string): jsPDF {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -72,6 +65,17 @@ export function exportTablePdf({
     creator: 'SAGANA Superadmin Portal',
   })
 
+  return doc
+}
+
+export function addReportHeader(
+  doc: jsPDF,
+  options: {
+    title: string
+    subtitle?: string
+    metadata: HeaderMetadataItem[]
+  }
+): number {
   const pageWidth = doc.internal.pageSize.getWidth()
   const contentWidth = pageWidth - PDF_MARGIN * 2
 
@@ -86,7 +90,7 @@ export function exportTablePdf({
   doc.setFontSize(7.5)
   doc.setTextColor(...SAGANA_BRAND.textMuted)
   doc.text(
-    subtitle || 'SOLID WASTE MANAGEMENT & COMPOST MONITORING SYSTEM',
+    options.subtitle || 'SOLID WASTE MANAGEMENT & COMPOST MONITORING SYSTEM',
     PDF_MARGIN,
     21.5
   )
@@ -94,13 +98,13 @@ export function exportTablePdf({
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(13)
   doc.setTextColor(...SAGANA_BRAND.textDark)
-  doc.text((headerTitle ?? title).toUpperCase(), PDF_MARGIN, 31)
+  doc.text(options.title.toUpperCase(), PDF_MARGIN, 31)
 
   const formattedNow = new Date().toLocaleString('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
-  const fullMetadata = [...metadata, { label: 'Generated Date', value: formattedNow }]
+  const fullMetadata = [...options.metadata, { label: 'Generated Date', value: formattedNow }]
 
   const metaBoxY = 36
   const metaBoxHeight = 16
@@ -124,7 +128,74 @@ export function exportTablePdf({
     doc.text(splitVal[0] || '', colX, metaBoxY + 11.8)
   })
 
-  const currentY = metaBoxY + metaBoxHeight + 10
+  return metaBoxY + metaBoxHeight + 10
+}
+
+export function addReportFooters(doc: jsPDF, reportTitle: string): void {
+  const pageCount = doc.getNumberOfPages()
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i)
+    doc.setDrawColor(...SAGANA_BRAND.border)
+    doc.setLineWidth(0.2)
+    doc.line(PDF_MARGIN, pageHeight - 13, pageWidth - PDF_MARGIN, pageHeight - 13)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.5)
+    doc.setTextColor(...SAGANA_BRAND.textMuted)
+    doc.text(`SAGANA Official Report • ${reportTitle}`, PDF_MARGIN, pageHeight - 8)
+    doc.text(`Page ${i} of ${pageCount}`, pageWidth - PDF_MARGIN, pageHeight - 8, { align: 'right' })
+  }
+}
+
+export function openPdfInNewTab(doc: jsPDF, resolvedTitle: string): void {
+  doc.setProperties({ title: resolvedTitle })
+  const blob = doc.output('blob')
+  const blobUrl = URL.createObjectURL(blob)
+  const newTab = window.open(blobUrl, '_blank')
+
+  if (!newTab || newTab.closed || typeof newTab.closed === 'undefined') {
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  } else {
+    try {
+      newTab.opener = null
+    } catch {
+      // Ignore read-only opener implementations
+    }
+  }
+
+  setTimeout(() => {
+    URL.revokeObjectURL(blobUrl)
+  }, 60000)
+}
+
+export function getLastAutoTableFinalY(doc: jsPDF, fallback = 80): number {
+  return (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? fallback
+}
+
+export function exportTablePdf({
+  title,
+  headerTitle,
+  tabTitle,
+  subtitle,
+  metadata,
+  summary,
+  columns,
+  rows,
+  emptyMessage,
+}: ExportTablePdfConfig): void {
+  const doc = createBasePdfDoc(title)
+  const currentY = addReportHeader(doc, {
+    title: headerTitle ?? title,
+    subtitle,
+    metadata,
+  })
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(9)
   doc.setTextColor(...SAGANA_BRAND.textDark)
@@ -169,43 +240,6 @@ export function exportTablePdf({
     showHead: 'everyPage',
   })
 
-  const pageCount = doc.getNumberOfPages()
-  const pageHeight = doc.internal.pageSize.getHeight()
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i)
-    doc.setDrawColor(...SAGANA_BRAND.border)
-    doc.setLineWidth(0.2)
-    doc.line(PDF_MARGIN, pageHeight - 13, pageWidth - PDF_MARGIN, pageHeight - 13)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...SAGANA_BRAND.textMuted)
-    doc.text(`SAGANA Official Report • ${title}`, PDF_MARGIN, pageHeight - 8)
-    doc.text(`Page ${i} of ${pageCount}`, pageWidth - PDF_MARGIN, pageHeight - 8, { align: 'right' })
-  }
-
-  const resolvedTitle = tabTitle ?? `SAGANA - ${title}`
-  doc.setProperties({ title: resolvedTitle })
-  const blob = doc.output('blob')
-  const blobUrl = URL.createObjectURL(blob)
-  const newTab = window.open(blobUrl, '_blank')
-
-  if (!newTab || newTab.closed || typeof newTab.closed === 'undefined') {
-    const link = document.createElement('a')
-    link.href = blobUrl
-    link.target = '_blank'
-    link.rel = 'noopener noreferrer'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-  } else {
-    try {
-      newTab.opener = null
-    } catch {
-      // Ignore read-only opener implementations
-    }
-  }
-
-  setTimeout(() => {
-    URL.revokeObjectURL(blobUrl)
-  }, 60000)
+  addReportFooters(doc, title)
+  openPdfInNewTab(doc, tabTitle ?? `SAGANA - ${title}`)
 }
