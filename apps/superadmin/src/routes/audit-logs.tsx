@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Calendar, RotateCcw, Search, X } from 'lucide-react'
+import {
+  Calendar,
+  RotateCcw,
+  ScrollText,
+  Search,
+  ShieldCheck,
+  UserCheck,
+  UserCog,
+  X,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { fetchAllAuditLogs } from '@sagana/shared/api/audit-log'
 import type { AuditLog, AuditTargetLookup } from '@sagana/shared/types/audit-log'
@@ -8,7 +17,9 @@ import {
   ExportDropdown,
   PageHeader,
   Pagination,
+  StatsGrid,
   type DropdownOption,
+  type StatCardItem,
 } from '@sagana/ui'
 import { SuperadminAuditLogDetailModal } from '@/components/audit-log-detail-modal'
 import { SuperadminAuditLogsTable } from '@/components/audit-logs-table'
@@ -17,6 +28,7 @@ import {
   useBarangays,
   useMachines,
   useSuperadminAuditLogs,
+  useSuperadminAuditLogStats,
 } from '@/hooks/use-superadmin'
 import {
   resolveSuperadminDateRange,
@@ -68,7 +80,7 @@ const ACTION_OPTIONS: ReadonlyArray<DropdownOption & { entityType?: string }> = 
   { value: 'batch.finish', label: 'Batch completed', entityType: 'batch' },
 ]
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = 8
 
 export function AuditLogsPage() {
   const [search, setSearch] = useState('')
@@ -88,6 +100,7 @@ export function AuditLogsPage() {
   const { data: barangays = [] } = useBarangays()
   const { data: admins = [] } = useAdmins()
   const { data: machines = [] } = useMachines()
+  const { data: statsData, isLoading: isStatsLoading } = useSuperadminAuditLogStats()
 
   const barangayOptions = useMemo<DropdownOption[]>(() => {
     const items = barangays.map((b) => ({ value: b.id, label: b.name }))
@@ -171,6 +184,29 @@ export function AuditLogsPage() {
 
     return { usersById, machinesById, barangaysById }
   }, [barangays, admins, machines])
+
+  const summaryCards: StatCardItem[] = [
+    {
+      label: 'Total Audit Logs',
+      value: (statsData?.total ?? 0).toLocaleString('en-US'),
+      icon: ScrollText,
+    },
+    {
+      label: 'Superadmin Actions',
+      value: (statsData?.superadminActions ?? 0).toLocaleString('en-US'),
+      icon: UserCog,
+    },
+    {
+      label: 'Admin Actions',
+      value: (statsData?.adminActions ?? 0).toLocaleString('en-US'),
+      icon: ShieldCheck,
+    },
+    {
+      label: 'Operator Actions',
+      value: (statsData?.operatorActions ?? 0).toLocaleString('en-US'),
+      icon: UserCheck,
+    },
+  ]
 
   const hasActiveFilters =
     Boolean(search.trim()) ||
@@ -261,15 +297,36 @@ export function AuditLogsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 w-full">
-      <PageHeader title="Audit Logs" />
+    <div className="flex flex-col gap-4 w-full lg:h-[calc(100dvh-2.75rem)] lg:overflow-hidden">
+      <div className="shrink-0">
+        <PageHeader
+          title="Audit Logs"
+          action={
+            <ExportDropdown
+              variant="dashboard"
+              isExporting={isExporting}
+              onExportPdf={() => runExport('pdf')}
+              onExportSheets={() => runExport('csv')}
+            />
+          }
+        />
+      </div>
+
+      <div className="shrink-0">
+        <StatsGrid
+          cards={summaryCards}
+          ariaLabel="Audit logs summary metrics"
+          columnsClassName="grid-cols-2 lg:grid-cols-4"
+          isLoading={isStatsLoading}
+        />
+      </div>
 
       <section
         aria-label="Global Audit Logs"
-        className="flex flex-col gap-3.5 rounded-[20px] bg-white px-4 sm:px-5 pt-4.5 pb-2.5 shadow-card w-full overflow-hidden"
+        className="flex flex-col gap-3.5 rounded-[20px] bg-white px-4 sm:px-5 pt-4.5 pb-2.5 shadow-card w-full overflow-hidden lg:flex-1 lg:min-h-0"
       >
-        <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between w-full">
-          <div className="relative flex-1 2xl:max-w-95">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between w-full shrink-0">
+          <div className="relative flex-1 min-w-44 xl:max-w-80">
             <label htmlFor="superadmin-audit-search" className="sr-only">
               Search description, actor, or entity
             </label>
@@ -288,8 +345,8 @@ export function AuditLogsPage() {
                   void refetch()
                 }
               }}
-              placeholder="Search actor, entity ID, or description..."
-              className="h-11 sm:h-13 w-full rounded-[14px] border border-border bg-white px-4 pr-11 text-xs leading-[140%] text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/30"
+              placeholder="Search actor, target, or description..."
+              className="h-11 sm:h-12 w-full rounded-[14px] border border-border bg-white px-4 pr-11 text-xs leading-[140%] text-foreground placeholder:text-text-secondary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/30"
             />
             {search ? (
               <button
@@ -311,7 +368,7 @@ export function AuditLogsPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <CustomDropdown
               id="superadmin-audit-barangay-select"
               value={barangayFilter}
@@ -321,7 +378,8 @@ export function AuditLogsPage() {
               }}
               options={barangayOptions}
               ariaLabel="Filter by barangay"
-              className="flex-1 min-w-34 sm:w-40 sm:flex-none"
+              className="flex-1 min-w-32 xl:w-36 xl:flex-none"
+              triggerClassName="h-11 sm:h-12 px-3.5 font-normal"
             />
 
             <CustomDropdown
@@ -333,7 +391,8 @@ export function AuditLogsPage() {
               }}
               options={ACTOR_ROLE_OPTIONS}
               ariaLabel="Filter by actor role"
-              className="flex-1 min-w-28 sm:w-32 sm:flex-none"
+              className="flex-1 min-w-26 xl:w-30 xl:flex-none"
+              triggerClassName="h-11 sm:h-12 px-3.5 font-normal"
             />
 
             <CustomDropdown
@@ -342,7 +401,8 @@ export function AuditLogsPage() {
               onChange={handleEntityChange}
               options={ENTITY_TYPE_OPTIONS}
               ariaLabel="Filter by entity type"
-              className="flex-1 min-w-32 sm:w-36 sm:flex-none"
+              className="flex-1 min-w-28 xl:w-34 xl:flex-none"
+              triggerClassName="h-11 sm:h-12 px-3.5 font-normal"
             />
 
             <CustomDropdown
@@ -354,7 +414,8 @@ export function AuditLogsPage() {
               }}
               options={filteredActionOptions}
               ariaLabel="Filter by action"
-              className="flex-1 min-w-34 sm:w-42 sm:flex-none"
+              className="flex-1 min-w-32 xl:w-38 xl:flex-none"
+              triggerClassName="h-11 sm:h-12 px-3.5 font-normal"
             />
 
             <CustomDropdown
@@ -369,7 +430,8 @@ export function AuditLogsPage() {
               ariaLabel="Filter by log date"
               enableCustomDateRange
               align="right"
-              className="flex-1 min-w-32 sm:w-38 sm:flex-none"
+              className="flex-1 min-w-30 xl:w-34 xl:flex-none"
+              triggerClassName="h-11 sm:h-12 px-3.5 font-normal"
             />
 
             {hasActiveFilters && (
@@ -377,25 +439,19 @@ export function AuditLogsPage() {
                 type="button"
                 onClick={handleClearFilters}
                 title="Reset all filters"
-                className="inline-flex h-11 sm:h-13 items-center justify-center gap-1.5 rounded-[14px] border border-border bg-white px-3.5 text-xs font-medium text-text-email hover:bg-[#FAF9F5] hover:text-foreground transition-colors cursor-pointer"
+                className="inline-flex h-11 sm:h-12 items-center justify-center gap-1.5 rounded-[14px] border border-border bg-white px-3.5 text-xs font-medium text-text-email hover:bg-[#FAF9F5] hover:text-foreground transition-colors cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset</span>
+                <span className="hidden sm:inline">Reset</span>
               </button>
             )}
-
-            <ExportDropdown
-              isExporting={isExporting}
-              onExportPdf={() => runExport('pdf')}
-              onExportSheets={() => runExport('csv')}
-            />
           </div>
         </div>
 
         {exportError && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F8C1C4] bg-[#FFEAEB] px-4 py-2.5 text-xs text-[#D92D20]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F8C1C4] bg-[#FFEAEB] px-4 py-2.5 text-xs text-[#D92D20] shrink-0"
           >
             <span>Export failed: {exportError.message}</span>
             <button
@@ -408,7 +464,7 @@ export function AuditLogsPage() {
           </div>
         )}
 
-        <div className="mt-2">
+        <div className="mt-1 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
           <SuperadminAuditLogsTable
             logs={logs}
             targetLookup={targetLookup}
@@ -421,15 +477,17 @@ export function AuditLogsPage() {
           />
         </div>
 
-        <Pagination
-          currentPage={page}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          currentCount={logs.length}
-          pageSize={PAGE_SIZE}
-          ariaLabel="Audit logs table pagination"
-          onPageChange={setPage}
-        />
+        <div className="shrink-0">
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            currentCount={logs.length}
+            pageSize={PAGE_SIZE}
+            ariaLabel="Audit logs table pagination"
+            onPageChange={setPage}
+          />
+        </div>
       </section>
 
       <SuperadminAuditLogDetailModal
