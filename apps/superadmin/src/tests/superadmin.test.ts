@@ -45,7 +45,25 @@ import {
   buildBarangayExportRows,
   buildMachineExportRows,
 } from '@/lib/export-reports'
-import type { AdminAccount, BarangayOption, SuperadminMachine } from '@/types/admin'
+import {
+  buildAdminStatusSegments,
+  buildBarangayDeploymentSeries,
+  buildEmissionsTrendSeries,
+  buildMachineFleetSegments,
+  computeOverviewKpis,
+} from '@/lib/overview-metrics'
+import {
+  buildOverviewCsvRows,
+  buildOverviewKpiRows,
+  buildOverviewShareRows,
+} from '@/lib/export-overview-report'
+import type {
+  AdminAccount,
+  BarangayOption,
+  SuperadminMachine,
+  SuperadminMachineBatch,
+  SuperadminMethaneData,
+} from '@/types/admin'
 
 describe('superadmin input validation & date range', () => {
   it('sanitizes names by removing emojis, special chars, and double spaces', () => {
@@ -558,5 +576,281 @@ describe('superadminApi backend integration', () => {
     expect(exportRows[0][2]).toBe('Global')
     expect(exportRows[0][3]).toBe('Barangay created')
     expect(exportRows[0][4]).toBe('Barangay: B-7K9P')
+  })
+})
+
+describe('superadmin overview metrics, emissions trend, and fleet analytics', () => {
+  it('fetches batches and methane summary with optional date range', async () => {
+    jest.mocked(api.get).mockResolvedValueOnce([
+      {
+        id: 'CB-1',
+        machineId: 'M-1',
+        status: 'in_progress',
+        startDate: '2026-12-10T08:00:00.000Z',
+        totalWeight: 42,
+      },
+    ])
+
+    const batches = await superadminApi.listBatches()
+    expect(api.get).toHaveBeenCalledWith('/batches')
+    expect(batches).toHaveLength(1)
+
+    jest.mocked(api.get).mockResolvedValueOnce({
+      barangayId: null,
+      baseline: 'managed_landfill',
+      summary: {
+        batchCount: 2,
+        totalGreensKg: 60,
+        totalFeedstockKg: 100,
+        avoidedCh4Kg: 4.2,
+        avoidedCo2eKg: 117.6,
+      },
+      batches: [],
+    })
+
+    const summary = await superadminApi.getMethaneSummary('all')
+    expect(api.get).toHaveBeenCalledWith('/emissions/methane')
+    expect(summary?.summary.avoidedCo2eKg).toBe(117.6)
+
+    jest.mocked(api.get).mockRejectedValueOnce(new ApiError(404, 'Not Found'))
+    const missing = await superadminApi.getMethaneSummary('7d')
+    expect(missing).toBeNull()
+  })
+
+  it('computes overview KPIs, trends, barangay deployment, and donut segments', () => {
+    const barangays: BarangayOption[] = [
+      { id: 'brgy_1', name: 'Barangay 176', status: 'active', userCount: 5, machineCount: 2 },
+      { id: 'brgy_2', name: 'Barangay 170', status: 'inactive', userCount: 1, machineCount: 0 },
+    ]
+    const admins: AdminAccount[] = [
+      {
+        id: 'adm_1',
+        barangayId: 'brgy_1',
+        email: 'a1@example.com',
+        role: 'admin',
+        status: 'active',
+        createdAt: '2026-11-01T00:00:00.000Z',
+      },
+      {
+        id: 'adm_2',
+        barangayId: 'brgy_1',
+        email: 'a2@example.com',
+        role: 'admin',
+        status: 'pending',
+        createdAt: '2026-11-05T00:00:00.000Z',
+      },
+      {
+        id: 'adm_3',
+        barangayId: 'brgy_2',
+        email: 'a3@example.com',
+        role: 'admin',
+        status: 'suspended',
+        createdAt: '2026-11-06T00:00:00.000Z',
+      },
+    ]
+    const machines: SuperadminMachine[] = [
+      {
+        id: 'M-1',
+        barangayId: 'brgy_1',
+        macAddress: 'AA:BB:CC:DD:EE:01',
+        status: 'online',
+        createdAt: '2026-11-01T00:00:00.000Z',
+      },
+      {
+        id: 'M-2',
+        barangayId: null,
+        macAddress: 'AA:BB:CC:DD:EE:02',
+        status: 'offline',
+        createdAt: '2026-11-02T00:00:00.000Z',
+      },
+    ]
+    const batches: SuperadminMachineBatch[] = [
+      {
+        id: 'CB-1',
+        machineId: 'M-1',
+        status: 'completed',
+        startDate: '2026-10-10T08:00:00.000Z',
+        completionDate: '2026-10-25T08:00:00.000Z',
+        totalWeight: 50,
+      },
+      {
+        id: 'CB-2',
+        machineId: 'M-1',
+        status: 'in_progress',
+        startDate: '2026-12-10T08:00:00.000Z',
+        completionDate: null,
+        totalWeight: 35,
+      },
+    ]
+    const methaneData: SuperadminMethaneData = {
+      barangayId: null,
+      baseline: 'managed_landfill',
+      summary: {
+        batchCount: 2,
+        totalGreensKg: 45,
+        totalFeedstockKg: 85,
+        avoidedCh4Kg: 3.1,
+        avoidedCo2eKg: 86.8,
+      },
+      batches: [
+        {
+          batchId: 'CB-1',
+          machineId: 'M-1',
+          machineName: 'SAGANA-1',
+          barangayId: 'brgy_1',
+          status: 'completed',
+          startDate: '2026-10-10T08:00:00.000Z',
+          completionDate: '2026-10-25T08:00:00.000Z',
+          greensWeightKg: 25,
+          totalWeightKg: 50,
+          avoidedCh4Kg: 1.8,
+          avoidedCo2eKg: 50.4,
+        },
+        {
+          batchId: 'CB-2',
+          machineId: 'M-1',
+          machineName: 'SAGANA-1',
+          barangayId: 'brgy_1',
+          status: 'in_progress',
+          startDate: '2026-12-10T08:00:00.000Z',
+          completionDate: null,
+          greensWeightKg: 20,
+          totalWeightKg: 35,
+          avoidedCh4Kg: 1.3,
+          avoidedCo2eKg: 36.4,
+        },
+      ],
+    }
+
+    const kpis = computeOverviewKpis({
+      barangays,
+      admins,
+      machines,
+      batches,
+      methaneData,
+      dateRange: 'all',
+    })
+    expect(kpis).toEqual({
+      totalBarangays: 2,
+      activeBarangays: 1,
+      totalAdmins: 3,
+      activeAdmins: 1,
+      pendingAdmins: 1,
+      suspendedAdmins: 1,
+      totalMachines: 2,
+      onlineMachines: 1,
+      offlineMachines: 1,
+      allocatedMachines: 1,
+      totalBatches: 2,
+      activeBatches: 1,
+      completedBatches: 1,
+      avoidedCo2eKg: 86.8,
+      avoidedCh4Kg: 3.1,
+      totalFeedstockKg: 85,
+    })
+
+    const trend = buildEmissionsTrendSeries({
+      methaneBatches: methaneData.batches,
+      batches,
+      dateRange: 'all',
+    })
+    expect(trend).toHaveLength(2)
+    expect(trend[0].key).toBe('2026-10')
+    expect(trend[0].avoidedCo2eKg).toBe(50.4)
+    expect(trend[1].key).toBe('2026-12')
+
+    const deployment = buildBarangayDeploymentSeries({
+      barangays,
+      machines,
+      batches,
+      methaneBatches: methaneData.batches,
+    })
+    expect(deployment[0]).toMatchObject({
+      id: 'brgy_1',
+      shortName: 'Brgy. 176',
+      machines: 1,
+      users: 5,
+      batches: 2,
+    })
+
+    expect(buildMachineFleetSegments(machines)).toEqual([
+      { name: 'Online', value: 1, color: '#518251' },
+      { name: 'Offline', value: 1, color: '#D99B26' },
+    ])
+    expect(buildAdminStatusSegments(admins)).toEqual([
+      { name: 'Active', value: 1, color: '#518251' },
+      { name: 'Pending', value: 1, color: '#D99B26' },
+      { name: 'Suspended', value: 1, color: '#E84C4C' },
+    ])
+
+    // 30d preset + custom date range snapshot scoping + export row builders
+    expect(resolveSuperadminDateRange('30d')).not.toBeNull()
+    expect(formatSuperadminDateRangeLabel('30d')).toBe('Last 30 Days')
+
+    const customKpis = computeOverviewKpis({
+      barangays,
+      admins,
+      machines,
+      batches,
+      methaneData: null,
+      dateRange: 'custom:2026-10-01_2026-11-01',
+    })
+    expect(customKpis.totalAdmins).toBe(1)
+    expect(customKpis.totalMachines).toBe(1)
+    expect(customKpis.totalBatches).toBe(1)
+
+    const kpiPdfRows = buildOverviewKpiRows(kpis)
+    expect(kpiPdfRows).toHaveLength(5)
+    expect(kpiPdfRows[4][0]).toBe('Avoided Emissions (CO2e)')
+    expect(kpiPdfRows[4][1]).toBe('86.8 kg')
+
+    const machineShares = buildOverviewShareRows(
+      buildMachineFleetSegments(machines),
+      'Total Fleet Machines'
+    )
+    expect(machineShares.rows).toEqual([
+      ['Online', '1', '50.0%'],
+      ['Offline', '1', '50.0%'],
+      ['Total Fleet Machines', '2', '100.0%'],
+    ])
+
+    const csvExport = buildOverviewCsvRows({
+      kpis,
+      barangayDeployment: deployment,
+      emissionsTrend: trend,
+      machineSegments: buildMachineFleetSegments(machines),
+      adminSegments: buildAdminStatusSegments(admins),
+      dateRange: '30d',
+    })
+    expect(csvExport.headers).toContain('Reporting Period')
+    expect(
+      csvExport.rows.some(
+        (r) => r[0] === 'Barangay Deployment' && r[1] === 'Last 30 Days' && r[2] === 'Barangay 176'
+      )
+    ).toBe(true)
+    expect(
+      csvExport.rows.some((r) => r[0] === 'Emissions & Feedstock Trend' && r[2] === 'Oct 2026')
+    ).toBe(true)
+  })
+
+  it('fetches superadmin audit log KPI stats by actor role', async () => {
+    jest
+      .mocked(api.get)
+      .mockResolvedValueOnce({ items: [], total: 140, limit: 1, offset: 0 })
+      .mockResolvedValueOnce({ items: [], total: 18, limit: 1, offset: 0 })
+      .mockResolvedValueOnce({ items: [], total: 74, limit: 1, offset: 0 })
+      .mockResolvedValueOnce({ items: [], total: 48, limit: 1, offset: 0 })
+
+    const stats = await superadminApi.getAuditLogStats()
+    expect(api.get).toHaveBeenCalledWith('/audit-logs?offset=0&limit=1')
+    expect(api.get).toHaveBeenCalledWith('/audit-logs?actorRole=superadmin&offset=0&limit=1')
+    expect(api.get).toHaveBeenCalledWith('/audit-logs?actorRole=admin&offset=0&limit=1')
+    expect(api.get).toHaveBeenCalledWith('/audit-logs?actorRole=operator&offset=0&limit=1')
+    expect(stats).toEqual({
+      total: 140,
+      superadminActions: 18,
+      adminActions: 74,
+      operatorActions: 48,
+    })
   })
 })

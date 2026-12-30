@@ -98,6 +98,13 @@ export interface SuperadminAuditLog {
   } | null
 }
 
+export interface SuperadminAuditLogStats {
+  total: number
+  superadminActions: number
+  adminActions: number
+  operatorActions: number
+}
+
 export interface SuperadminUserRef {
   id?: string
   firstName?: string | null
@@ -130,11 +137,42 @@ export interface SuperadminMachineBatch {
   id: string
   machineId: string
   machineName?: string | null
+  barangayId?: string | null
   status: string
   startDate: string
   completionDate?: string | null
   totalWeight?: number
+  greensWeight?: number
   finalWeight?: number | null
+}
+
+export interface SuperadminMethaneSummary {
+  batchCount: number
+  totalGreensKg: number
+  totalFeedstockKg: number
+  avoidedCh4Kg: number
+  avoidedCo2eKg: number
+}
+
+export interface SuperadminMethaneBatch {
+  batchId: string
+  machineId: string
+  machineName: string
+  barangayId: string
+  status: string
+  startDate: string
+  completionDate: string | null
+  greensWeightKg: number
+  totalWeightKg: number
+  avoidedCh4Kg: number
+  avoidedCo2eKg: number
+}
+
+export interface SuperadminMethaneData {
+  barangayId: string | null
+  baseline: string
+  summary: SuperadminMethaneSummary
+  batches: SuperadminMethaneBatch[]
 }
 
 export interface RegisterAndAllocateMachineInput {

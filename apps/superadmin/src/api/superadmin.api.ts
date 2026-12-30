@@ -1,5 +1,7 @@
+import { auditLogApi } from '@sagana/shared/api/audit-log'
 import { api } from '@sagana/shared/api/client'
 import { ApiError } from '@sagana/shared/types/api'
+import { resolveSuperadminDateRange } from '@/lib/date-range'
 import type {
   AdminAccount,
   BarangayOption,
@@ -11,8 +13,10 @@ import type {
   RegisterAndAllocateMachineInput,
   ResetAdminPasswordResult,
   SuperadminAuditLog,
+  SuperadminAuditLogStats,
   SuperadminMachine,
   SuperadminMachineBatch,
+  SuperadminMethaneData,
   SuperadminOperator,
   UpdateAdminInput,
   UpdateBarangayInput,
@@ -155,6 +159,46 @@ export const superadminApi = {
     return (Array.isArray(raw) ? raw : []).filter((item) => !item.removedAt)
   },
 
+  listBatches: async (): Promise<SuperadminMachineBatch[]> => {
+    const raw = await api.get<SuperadminMachineBatch[]>('/batches')
+    return Array.isArray(raw) ? raw : []
+  },
+
+  getMethaneSummary: async (
+    dateRange = 'all'
+  ): Promise<SuperadminMethaneData | null> => {
+    try {
+      const resolved = resolveSuperadminDateRange(dateRange)
+      const search = new URLSearchParams()
+      if (resolved) {
+        search.set('startDate', resolved.start.toISOString())
+        search.set('endDate', resolved.end.toISOString())
+      }
+      const qs = search.toString()
+      const raw = await api.get<Partial<SuperadminMethaneData>>(
+        `/emissions/methane${qs ? `?${qs}` : ''}`
+      )
+      if (!raw?.summary || typeof raw.summary.avoidedCo2eKg !== 'number') {
+        return null
+      }
+      return {
+        barangayId: raw.barangayId ?? null,
+        baseline: raw.baseline ?? 'managed_landfill',
+        summary: {
+          batchCount: raw.summary.batchCount ?? 0,
+          totalGreensKg: raw.summary.totalGreensKg ?? 0,
+          totalFeedstockKg: raw.summary.totalFeedstockKg ?? 0,
+          avoidedCh4Kg: raw.summary.avoidedCh4Kg ?? 0,
+          avoidedCo2eKg: raw.summary.avoidedCo2eKg,
+        },
+        batches: Array.isArray(raw.batches) ? raw.batches : [],
+      }
+    } catch (err) {
+      if (isEndpointMissingError(err)) return null
+      throw err
+    }
+  },
+
   listMachineBatches: async (machineId: string): Promise<SuperadminMachineBatch[]> => {
     const raw = await api.get<SuperadminMachineBatch[]>('/batches')
     return (Array.isArray(raw) ? raw : [])
@@ -169,6 +213,22 @@ export const superadminApi = {
     input: RegisterAndAllocateMachineInput
   ): Promise<SuperadminMachine> =>
     api.post<SuperadminMachine>('/superadmin/machines', input),
+
+  getAuditLogStats: async (): Promise<SuperadminAuditLogStats> => {
+    const [allRes, superadminRes, adminRes, operatorRes] = await Promise.all([
+      auditLogApi.list({ offset: 0, limit: 1 }),
+      auditLogApi.list({ actorRole: 'superadmin', offset: 0, limit: 1 }),
+      auditLogApi.list({ actorRole: 'admin', offset: 0, limit: 1 }),
+      auditLogApi.list({ actorRole: 'operator', offset: 0, limit: 1 }),
+    ])
+
+    return {
+      total: allRes.total,
+      superadminActions: superadminRes.total,
+      adminActions: adminRes.total,
+      operatorActions: operatorRes.total,
+    }
+  },
 
   deleteMachine: async (id: string): Promise<{ id: string; deleted: boolean }> => {
     await api.delete<void>(`/machines/${encodeURIComponent(id)}`)

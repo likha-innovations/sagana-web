@@ -1,4 +1,5 @@
 import { Eye } from 'lucide-react'
+import { getInitials } from '@sagana/shared/lib/utils'
 import { Skeleton } from '@sagana/ui'
 import {
   formatAuditActionLabel,
@@ -22,18 +23,13 @@ interface AuditLogsTableProps {
   onView: (log: AuditLog) => void
 }
 
-function getRoleBadgeClasses(role: string): string {
-  switch (role.toLowerCase()) {
-    case 'superadmin':
-      return 'bg-[#EDE9FE] text-[#5B21B6]'
-    case 'admin':
-      return 'bg-[#E4F4D6] text-[#3D7826]'
-    case 'operator':
-      return 'bg-[#E0F2FE] text-[#0369A1]'
-    default:
-      return 'bg-[#F2F1EB] text-text-email'
-  }
-}
+const AUDIT_COLUMNS = [
+  { label: 'Actor', widthClass: 'w-[22%]' },
+  { label: 'Action', widthClass: 'w-[17%]' },
+  { label: 'Target', widthClass: 'w-[22%]' },
+  { label: 'Description', widthClass: 'w-[26%]' },
+  { label: 'Timestamp', widthClass: 'w-[13%] text-right' },
+] as const
 
 export function SuperadminAuditLogsTable({
   logs,
@@ -45,41 +41,75 @@ export function SuperadminAuditLogsTable({
   onClearFilters,
   onView,
 }: AuditLogsTableProps) {
+  const tableHeader = (
+    <thead className="sticky top-0 z-10 bg-white">
+      <tr className="border-b border-border text-xs font-semibold text-foreground">
+        {AUDIT_COLUMNS.map((col, idx) => (
+          <th
+            key={col.label}
+            scope="col"
+            className={`${col.widthClass} whitespace-nowrap pb-3 ${
+              idx < AUDIT_COLUMNS.length - 1 ? 'pr-4' : ''
+            } font-semibold`}
+          >
+            {col.label}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  )
+
   if (isLoading) {
     return (
       <>
         <div className="flex flex-col gap-3 sm:hidden">
           {[1, 2, 3].map((i) => (
             <div key={i} className="rounded-2xl border border-border bg-white p-4">
-              <Skeleton className="h-4 w-36 rounded mb-2" />
-              <Skeleton className="h-3 w-48 rounded mb-2" />
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="h-8 w-8 rounded-full" />
+                  <Skeleton className="h-4 w-28 rounded" />
+                </div>
+                <Skeleton className="h-3 w-16 rounded" />
+              </div>
+              <Skeleton className="h-3.5 w-48 rounded mb-2" />
               <Skeleton className="h-6 w-24 rounded-full" />
             </div>
           ))}
         </div>
-        <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
-          <table className="w-full min-w-235 table-fixed border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border text-[13px] font-semibold text-foreground">
-                <th scope="col" className="w-[14%] pb-3 pr-3 font-semibold whitespace-nowrap">Timestamp</th>
-                <th scope="col" className="w-[18%] pb-3 pr-3 font-semibold whitespace-nowrap">Actor</th>
-                <th scope="col" className="w-[13%] pb-3 pr-3 font-semibold whitespace-nowrap">Barangay</th>
-                <th scope="col" className="w-[15%] pb-3 pr-3 font-semibold whitespace-nowrap">Action</th>
-                <th scope="col" className="w-[14%] pb-3 pr-3 font-semibold whitespace-nowrap">Entity</th>
-                <th scope="col" className="w-[19%] pb-3 pr-3 font-semibold whitespace-nowrap">Description</th>
-                <th scope="col" className="w-[7%] pb-3 text-right pr-2"><span className="sr-only">Details</span></th>
-              </tr>
-            </thead>
+        <div className="hidden sm:block w-full overflow-x-auto lg:flex-1 lg:min-h-0 lg:overflow-y-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
+          <table className="w-full min-w-210 table-fixed border-collapse text-left">
+            {tableHeader}
             <tbody className="divide-y divide-border">
               {Array.from({ length: 6 }).map((_, i) => (
-                <tr key={i} className="h-14" role="status" aria-label="Loading row">
-                  <td className="py-2.5 pr-3"><Skeleton className="h-4 w-24 rounded" /></td>
-                  <td className="py-2.5 pr-3"><Skeleton className="h-4 w-28 rounded" /></td>
-                  <td className="py-2.5 pr-3"><Skeleton className="h-5 w-20 rounded-full" /></td>
-                  <td className="py-2.5 pr-3"><Skeleton className="h-6 w-24 rounded-full" /></td>
-                  <td className="py-2.5 pr-3"><Skeleton className="h-4 w-24 rounded" /></td>
-                  <td className="py-2.5 pr-3"><Skeleton className="h-4 w-36 rounded" /></td>
-                  <td className="py-2.5 text-right pr-2"><Skeleton className="ml-auto h-4 w-10 rounded" /></td>
+                <tr key={i} className="h-14.5" role="status" aria-label="Loading row">
+                  <td className="py-3 pr-4">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-9 w-9 rounded-full" />
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-3.5 w-28 rounded" />
+                        <Skeleton className="h-2.5 w-16 rounded" />
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 pr-4">
+                    <Skeleton className="h-6 w-24 rounded-full" />
+                  </td>
+                  <td className="py-3 pr-4">
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-3.5 w-28 rounded" />
+                      <Skeleton className="h-2.5 w-20 rounded" />
+                    </div>
+                  </td>
+                  <td className="py-3 pr-4">
+                    <Skeleton className="h-3.5 w-44 rounded" />
+                  </td>
+                  <td className="py-3 text-right">
+                    <div className="space-y-1.5 ml-auto">
+                      <Skeleton className="h-3.5 w-20 rounded ml-auto" />
+                      <Skeleton className="h-2.5 w-14 rounded ml-auto" />
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -128,50 +158,53 @@ export function SuperadminAuditLogsTable({
       <div className="flex flex-col gap-3 sm:hidden">
         {logs.map((log) => {
           const actorName = getAuditActorName(log)
+          const actorInitials = getInitials(actorName, 'SY')
           const roleLabel = formatAuditRoleLabel(log.actorRole)
           const target = getAuditTargetInfo(log, targetLookup)
           const { date, time } = formatAuditDateParts(log.createdAt)
           const actionLabel = formatAuditActionLabel(log.action)
-          const barangayLabel = log.barangay?.name || log.barangayId || null
+          const barangayLabel = log.barangay?.name || 'Global'
 
           return (
             <div
               key={log.id}
-              className="rounded-2xl border border-border bg-white p-4 space-y-2"
+              className="rounded-2xl border border-border bg-white p-4 space-y-2.5"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-foreground truncate">
-                    {actorName}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${getRoleBadgeClasses(
-                        log.actorRole
-                      )}`}
-                    >
-                      {roleLabel}
-                    </span>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${getAuditActionBadgeClasses(
-                        log.action
-                      )}`}
-                    >
-                      {actionLabel}
-                    </span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-medium text-brand-700">
+                    {actorInitials}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-foreground truncate">
+                      {actorName}
+                    </p>
+                    <p className="text-[11px] text-text-email">{roleLabel}</p>
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-[11px] font-medium text-foreground whitespace-nowrap">{date}</p>
+                  <p className="text-[11px] font-medium text-foreground whitespace-nowrap">
+                    {date}
+                  </p>
                   <p className="text-[10px] text-text-email whitespace-nowrap">{time}</p>
                 </div>
+              </div>
+
+              <div>
+                <span
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getAuditActionBadgeClasses(
+                    log.action
+                  )}`}
+                >
+                  {actionLabel}
+                </span>
               </div>
 
               <p className="text-xs text-foreground">{log.description}</p>
 
               <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-text-email">
                 <span className="truncate">
-                  {barangayLabel ? barangayLabel : 'Global'} · {target.name}
+                  {target.name} · {barangayLabel}
                 </span>
                 <button
                   type="button"
@@ -188,66 +221,52 @@ export function SuperadminAuditLogsTable({
         })}
       </div>
 
-      <div className="hidden sm:block w-full overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
-        <table className="w-full min-w-235 table-fixed border-collapse text-left">
-          <thead>
-            <tr className="border-b border-border text-[13px] font-semibold text-foreground">
-              <th scope="col" className="w-[14%] pb-3 pr-3 font-semibold whitespace-nowrap">Timestamp</th>
-              <th scope="col" className="w-[18%] pb-3 pr-3 font-semibold whitespace-nowrap">Actor</th>
-              <th scope="col" className="w-[13%] pb-3 pr-3 font-semibold whitespace-nowrap">Barangay</th>
-              <th scope="col" className="w-[15%] pb-3 pr-3 font-semibold whitespace-nowrap">Action</th>
-              <th scope="col" className="w-[14%] pb-3 pr-3 font-semibold whitespace-nowrap">Entity</th>
-              <th scope="col" className="w-[19%] pb-3 pr-3 font-semibold whitespace-nowrap">Description</th>
-              <th scope="col" className="w-[7%] pb-3 text-right pr-2"><span className="sr-only">Details</span></th>
-            </tr>
-          </thead>
+      <div className="hidden sm:block w-full overflow-x-auto lg:flex-1 lg:min-h-0 lg:overflow-y-auto [&::-webkit-scrollbar]:hidden scrollbar-none">
+        <table className="w-full min-w-210 table-fixed border-collapse text-left">
+          {tableHeader}
           <tbody className="divide-y divide-border">
             {logs.map((log) => {
               const actorName = getAuditActorName(log)
+              const actorInitials = getInitials(actorName, 'SY')
               const roleLabel = formatAuditRoleLabel(log.actorRole)
               const target = getAuditTargetInfo(log, targetLookup)
               const { date, time } = formatAuditDateParts(log.createdAt)
               const actionLabel = formatAuditActionLabel(log.action)
-              const barangayName = log.barangay?.name || (log.barangayId ? log.barangayId : null)
+              const scopeLabel = log.barangay?.name || 'Global'
 
               return (
                 <tr
                   key={log.id}
+                  tabIndex={0}
                   onClick={() => onView(log)}
-                  className="h-14 transition-colors hover:bg-[#F2F1EB]/70 cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      onView(log)
+                    }
+                  }}
+                  className="h-14.5 transition-colors hover:bg-[#F2F1EB]/70 focus-visible:bg-[#F2F1EB]/70 focus-visible:outline-none cursor-pointer"
                 >
-                  <td className="py-2.5 pr-3">
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-foreground whitespace-nowrap">{date}</p>
-                      <p className="text-[11px] text-text-email whitespace-nowrap">{time}</p>
+                  <td className="py-3 pr-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-medium leading-none text-brand-700">
+                        {actorInitials}
+                      </div>
+                      <div className="min-w-0">
+                        <p
+                          title={actorName}
+                          className="truncate text-xs font-medium leading-[140%] text-foreground"
+                        >
+                          {actorName}
+                        </p>
+                        <p className="text-[11px] leading-[130%] text-text-email">
+                          {roleLabel}
+                        </p>
+                      </div>
                     </div>
                   </td>
-                  <td className="py-2.5 pr-3">
-                    <div className="min-w-0">
-                      <p title={actorName} className="truncate text-xs font-medium text-foreground">
-                        {actorName}
-                      </p>
-                      <span
-                        className={`mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none ${getRoleBadgeClasses(
-                          log.actorRole
-                        )}`}
-                      >
-                        {roleLabel}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-2.5 pr-3">
-                    {barangayName ? (
-                      <span title={barangayName} className="block truncate text-xs text-foreground">
-                        {barangayName}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center rounded-full bg-[#F2F1EB] px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
-                        Global
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2.5 pr-3">
+
+                  <td className="py-3 pr-4">
                     <span
                       title={log.action}
                       className={`inline-flex max-w-full truncate items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none ${getAuditActionBadgeClasses(
@@ -257,31 +276,43 @@ export function SuperadminAuditLogsTable({
                       {actionLabel}
                     </span>
                   </td>
-                  <td className="py-2.5 pr-3">
-                    <div className="min-w-0">
-                      <p title={target.name} className="truncate text-xs font-medium text-foreground">
+
+                  <td className="py-3 pr-4">
+                    <div className="flex flex-col min-w-0">
+                      <span
+                        title={target.name}
+                        className="truncate text-xs font-medium leading-[140%] text-foreground"
+                      >
                         {target.name}
-                      </p>
-                      <p title={log.entityId ?? target.typeLabel} className="truncate text-[11px] text-text-email">
-                        {log.entityId ? `${target.typeLabel} · ${log.entityId}` : target.typeLabel}
-                      </p>
+                      </span>
+                      <span
+                        title={`${scopeLabel} · ${target.typeLabel}`}
+                        className="truncate text-[11px] leading-[130%] text-text-email"
+                      >
+                        {scopeLabel}
+                        {target.typeLabel !== target.name ? ` · ${target.typeLabel}` : ''}
+                      </span>
                     </div>
                   </td>
-                  <td className="py-2.5 pr-3">
-                    <p title={log.description} className="truncate text-xs text-foreground">
+
+                  <td className="py-3 pr-4">
+                    <p
+                      title={log.description}
+                      className="truncate text-xs font-normal leading-[140%] text-foreground"
+                    >
                       {log.description}
                     </p>
                   </td>
-                  <td className="py-2.5 text-right pr-2" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      onClick={() => onView(log)}
-                      aria-label={`View details for ${actionLabel}`}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-primary hover:bg-brand-100/60 transition-colors cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>View</span>
-                    </button>
+
+                  <td className="py-3 text-right">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium leading-[140%] text-foreground whitespace-nowrap">
+                        {date}
+                      </p>
+                      <p className="text-[11px] leading-[130%] text-text-email whitespace-nowrap">
+                        {time}
+                      </p>
+                    </div>
                   </td>
                 </tr>
               )
